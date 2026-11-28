@@ -40,3 +40,5 @@ desktop/src-tauri/binaries/*.exe
 
 # benchmarks/results/ SI se versiona: son resultados generados por el runner
 !benchmarks/results/.gitkeep
+
+*.md

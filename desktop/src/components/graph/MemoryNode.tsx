@@ -39,7 +39,9 @@ export default function MemoryNode({ data, selected }: NodeProps<MemoryFlowNode>
       }}
     >
       <Handle type="target" position={Position.Top} style={CENTER_HANDLE} isConnectable={false} />
-      <span className="px-2 leading-tight">{memory.label}</span>
+      {/* El backend usa el contenido completo como label: se recorta a 3 líneas
+          dentro del círculo; el texto entero queda en el title y en el panel. */}
+      <span className="line-clamp-3 px-3 leading-tight break-words">{memory.label}</span>
       <Handle type="source" position={Position.Top} style={CENTER_HANDLE} isConnectable={false} />
     </div>
   )
