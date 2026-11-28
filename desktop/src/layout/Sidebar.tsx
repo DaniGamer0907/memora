@@ -33,7 +33,6 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      <p className="mt-auto px-5 py-4 text-xs text-muted">Sprint 0 · scaffold</p>
     </aside>
   )
 }
