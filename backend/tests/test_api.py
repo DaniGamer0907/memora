@@ -91,11 +91,9 @@ def test_openapi_publishes_full_contract(client: TestClient) -> None:
 
 
 def test_pending_endpoints_answer_501(client: TestClient) -> None:
-    ingest = client.post(
-        "/memories/ingest",
-        json={"profile_id": "travel_agent", "text": "Me mudaré a Medellín."},
-    )
-    assert ingest.status_code == 501
+    # /memories/ingest, /approve y GET /memories ya están implementados (Sprint 1).
+    retrieve = client.post("/memories/retrieve", json={"profile_id": "travel_agent", "query": "x"})
+    assert retrieve.status_code == 501
     assert client.get("/graph").status_code == 501
     assert client.post("/benchmarks/run").status_code == 501
     # El contrato ya valida la entrada aunque falte la lógica.

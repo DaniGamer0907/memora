@@ -29,6 +29,63 @@ def list_profiles(conn: sqlite3.Connection) -> list[AgentProfile]:
     return [_row_to_profile(row) for row in rows]
 
 
+def get_profile(conn: sqlite3.Connection, profile_id: str) -> AgentProfile | None:
+    row = conn.execute(
+        "SELECT id, name, description, policy_json, created_at, updated_at "
+        "FROM agent_profiles WHERE id = ?",
+        (profile_id,),
+    ).fetchone()
+    return None if row is None else _row_to_profile(row)
+
+
+def create_profile(
+    conn: sqlite3.Connection,
+    *,
+    profile_id: str,
+    name: str,
+    description: str | None,
+    policy: ProfilePolicy,
+) -> AgentProfile:
+    """Inserta un perfil nuevo. Lanza sqlite3.IntegrityError si el ID ya existe."""
+    now = utcnow_iso()
+    conn.execute(
+        "INSERT INTO agent_profiles (id, name, description, policy_json, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (profile_id, name, description, policy.model_dump_json(), now, now),
+    )
+    profile = get_profile(conn, profile_id)
+    assert profile is not None
+    return profile
+
+
+def update_profile(
+    conn: sqlite3.Connection,
+    profile_id: str,
+    *,
+    name: str | None = None,
+    description: str | None = None,
+    policy: ProfilePolicy | None = None,
+) -> AgentProfile | None:
+    """Actualiza solo los campos dados (None = no tocar). Devuelve None si no existe."""
+    sets = ["updated_at = ?"]
+    params: list[Any] = [utcnow_iso()]
+    if name is not None:
+        sets.append("name = ?")
+        params.append(name)
+    if description is not None:
+        sets.append("description = ?")
+        params.append(description)
+    if policy is not None:
+        sets.append("policy_json = ?")
+        params.append(policy.model_dump_json())
+    cursor = conn.execute(
+        f"UPDATE agent_profiles SET {', '.join(sets)} WHERE id = ?", [*params, profile_id]
+    )
+    if cursor.rowcount == 0:
+        return None
+    return get_profile(conn, profile_id)
+
+
 def insert_if_missing(
     conn: sqlite3.Connection,
     *,
