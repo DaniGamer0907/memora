@@ -85,6 +85,7 @@ export default function CandidateList({ result, approvedIds, onReview }: Candida
                   Contenido no devuelto: de lo denegado solo se informa categoría, decisión y motivo.
                 </p>
               )}
+              <p className="mt-2">{candidate.content}</p>
 
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted sm:grid-cols-4">
                 <div>

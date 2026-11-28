@@ -75,6 +75,8 @@ function MemoriesTab({ initialSelectedId }: { initialSelectedId: string | null }
     setLastParam(initialSelectedId)
     setSelectedId(initialSelectedId)
   }
+  // ?memory=<id> (p. ej. desde el grafo) preselecciona un recuerdo.
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId)
   // Evita una petición por cada tecla en los campos de texto.
   const deferredSearch = useDeferredValue(search.trim())
   const deferredCategory = useDeferredValue(category.trim())

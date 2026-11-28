@@ -60,6 +60,8 @@ function textToRetention(text: string): { value: Record<string, number | null>; 
         value,
         error: `Línea ${index + 1}: los días deben ser un entero entre 1 y ${MAX_RETENTION_DAYS}, o «sin».`,
       }
+    if (!Number.isInteger(parsed) || parsed < 1)
+      return { value, error: `Línea ${index + 1}: los días deben ser un entero positivo o «sin».` }
     value[category.trim()] = parsed
   }
   return { value, error: null }
@@ -164,6 +166,7 @@ function EditorForm({ state, onClose }: { state: EditorState; onClose: () => voi
       allow_categories: allow,
       deny_categories: deny,
       sensitive_categories_require_consent: consent,
+      sensitive_categories_require_consent: textToList(values.consent),
       retention_days: retention.value,
       max_retrieval: maxRetrieval,
       allow_shared_scope: values.allowShared,
@@ -203,6 +206,7 @@ function EditorForm({ state, onClose }: { state: EditorState; onClose: () => voi
         <div className="flex flex-col gap-1.5">
           <label htmlFor="pe-desc" className={labelClass}>Descripción</label>
           <textarea id="pe-desc" rows={2} maxLength={500} value={values.description} onChange={(e) => set('description', e.target.value)} className={`${fieldClass} resize-y`} />
+          <textarea id="pe-desc" rows={2} value={values.description} onChange={(e) => set('description', e.target.value)} className={`${fieldClass} resize-y`} />
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="pe-allow" className={labelClass}>Categorías permitidas (separadas por comas)</label>
