@@ -1,0 +1,1 @@
+"""Adaptador Ollama (P3)."""

@@ -1,0 +1,13 @@
+# Reemplazar P1/P2/P3 por los usuarios de GitHub de cada integrante.
+# P1 Backend / memoria
+/backend/src/memora/   @P1
+/backend/tests/        @P1
+# P2 Frontend / grafo
+/desktop/src/          @P2
+# P3 Integracion / evaluacion / entrega
+/backend/src/memora/providers/  @P3
+/backend/src/memora/benchmark/  @P3
+/scripts/              @P3
+/desktop/src-tauri/    @P3
+/benchmarks/           @P3
+/README.md             @P3
