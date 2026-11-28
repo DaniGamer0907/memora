@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { useProfiles } from '../api/hooks.ts'
 import type { AgentProfile } from '../api/models.ts'
 import MockBadge from '../components/MockBadge.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ProfileEditor, { type EditorState } from '../components/profiles/ProfileEditor.tsx'
 import { profileColor } from '../lib/colors.ts'
+import { primaryButton, secondaryButton } from '../lib/ui.ts'
 
 type CategoryListProps = {
   label: string
@@ -29,8 +32,17 @@ function CategoryList({ label, categories, tone }: CategoryListProps) {
   )
 }
 
-function ProfileCard({ profile }: { profile: AgentProfile }) {
+type ProfileCardProps = {
+  profile: AgentProfile
+  /** Sin backend no se puede guardar nada: los botones se ocultan. */
+  readOnly: boolean
+  onEdit: () => void
+  onDuplicate: () => void
+}
+
+function ProfileCard({ profile, readOnly, onEdit, onDuplicate }: ProfileCardProps) {
   const { policy } = profile
+  const retention = Object.entries(policy.retention_days ?? {})
 
   return (
     <li className="rounded-xl border border-border bg-surface p-5">
@@ -67,23 +79,51 @@ function ProfileCard({ profile }: { profile: AgentProfile }) {
           tone="border-warn/40 text-warn"
         />
       </dl>
+      {retention.length > 0 && (
+        <div className="mt-3">
+          <p className="text-xs text-muted">Retención</p>
+          <p className="mt-1 font-mono text-xs">
+            {retention.map(([category, days]) => `${category}: ${days === null ? 'sin expiración' : `${days} d`}`).join(' · ')}
+          </p>
+        </div>
+      )}
       <p className="mt-4 border-t border-border pt-3 text-xs text-muted">
         Máx. recuerdos por consulta: {policy.max_retrieval ?? '—'} · Ámbito compartido:{' '}
-        {policy.allow_shared_scope ? 'sí' : 'no'}
+        {policy.allow_shared_scope ? 'sí' : 'no'} · Confirmar sensibles:{' '}
+        {policy.require_confirmation_for_sensitive === false ? 'no' : 'sí'}
       </p>
+      {!readOnly && (
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={onEdit} className={`${secondaryButton} py-1.5 text-xs`}>
+            Editar
+          </button>
+          <button type="button" onClick={onDuplicate} className={`${secondaryButton} py-1.5 text-xs`}>
+            Duplicar
+          </button>
+        </div>
+      )}
     </li>
   )
 }
 
 export default function AgentProfiles() {
   const { profiles, isMock, isLoading, error, refetch } = useProfiles()
+  const [editor, setEditor] = useState<EditorState | null>(null)
 
   return (
     <section>
       <PageHeader
         title="Agent Profiles"
-        description="Perfiles de agente y su política de memoria. Crear, editar y duplicar llegan en el Sprint 4."
-        aside={isMock ? <MockBadge /> : undefined}
+        description="Perfiles de agente y su política de memoria: qué pueden guardar, cuánto tiempo y qué pueden recuperar."
+        aside={
+          isMock ? (
+            <MockBadge />
+          ) : (
+            <button type="button" onClick={() => setEditor({ mode: 'create' })} className={primaryButton}>
+              Nuevo perfil
+            </button>
+          )
+        }
       />
 
       {isMock && (
@@ -112,9 +152,17 @@ export default function AgentProfiles() {
 
       <ul className="grid gap-4 xl:grid-cols-2">
         {profiles.map((profile) => (
-          <ProfileCard key={profile.id} profile={profile} />
+          <ProfileCard
+            key={profile.id}
+            profile={profile}
+            readOnly={isMock}
+            onEdit={() => setEditor({ mode: 'edit', profile })}
+            onDuplicate={() => setEditor({ mode: 'duplicate', profile })}
+          />
         ))}
       </ul>
+
+      <ProfileEditor state={editor} onClose={() => setEditor(null)} />
     </section>
   )
 }
