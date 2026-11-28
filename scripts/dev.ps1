@@ -91,7 +91,7 @@ if ($doBackend) {
         }
 
         $pythonQuoted = $VenvPython.Replace("'", "''")
-        $uvicorn = "& '$pythonQuoted' -m uvicorn memora.main:app --host $BackendHost --port $BackendPort"
+        $uvicorn = "& '$pythonQuoted' -m uvicorn memora.main:app --host $BackendHost --port $BackendPort --no-access-log"
         if ($Reload) {
             $uvicorn = "$uvicorn --reload"
         }

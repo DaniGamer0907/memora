@@ -1,29 +1,49 @@
 <#
 .SYNOPSIS
-    PLACEHOLDER del benchmark A/B/C de MEMORA. El runner llega en el Sprint 5.
+    Benchmark A/B/C reproducible de MEMORA (docs/07). Ejecuta el runner real del backend.
 .DESCRIPTION
-    Este script todavia NO ejecuta ningun benchmark y NO imprime metricas.
-    Las metricas (Precision@K, Recall@K, Irrelevant Rate, Update Accuracy,
-    Persistence Success, latencia) solo pueden salir del runner real, que
-    escribira JSON/CSV en benchmarks\results\. Nunca se escriben a mano.
-
-    P3 sustituye este placeholder en el Sprint 5 por la llamada al runner
-    (backend\src\memora\benchmark\runner.py).
+    Llama a `python -m memora.benchmark` con el venv del backend. El runner usa bases de datos
+    temporales (nunca data\memora.sqlite3) y escribe JSON y CSV en benchmarks\results\.
+    Las metricas solo salen del runner: este script no escribe ninguna cifra.
+.PARAMETER TopK
+    K para Precision@K y Recall@K (1-50). Por defecto 5.
+.PARAMETER Strategies
+    Modos a ejecutar separados por comas: A, B, C. Por defecto A,B,C.
+.PARAMETER NoWrite
+    No escribe archivos en benchmarks\results\; solo imprime la tabla.
+.EXAMPLE
+    .\scripts\bench.ps1
+.EXAMPLE
+    .\scripts\bench.ps1 -TopK 3 -Strategies B,C
 #>
+param(
+    [int]$TopK = 5,
+    [string]$Strategies = 'A,B,C',
+    [switch]$NoWrite
+)
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\_common.ps1"
 
 Assert-BackendDir
+Assert-Venv
 
-Write-Host "bench.ps1 es un placeholder: el runner del benchmark llega en el Sprint 5." -ForegroundColor Yellow
-Write-Host "No se ha ejecutado ningun benchmark y no hay metricas que mostrar."
-Write-Host "Cuando exista el runner, los resultados se generaran en benchmarks\results\ (JSON/CSV)."
+$cliArgs = @('--top-k', "$TopK", '--strategies', $Strategies)
+if ($NoWrite) { $cliArgs += '--no-write' }
 
-$runner = Join-Path $BackendDir 'src\memora\benchmark\runner.py'
-if (Test-Path $runner) {
-    Write-Host "Nota: ya existe $runner, pero este script aun no lo invoca. P3: conectalo aqui." -ForegroundColor Yellow
+Write-Step "Benchmark A/B/C (runner del backend), K=$TopK, modos=$Strategies"
+$env:PYTHONPATH = Join-Path $BackendDir 'src'
+Push-Location $BackendDir
+try {
+    & $VenvPython -m memora.benchmark @cliArgs
+    $code = $LASTEXITCODE
+} finally {
+    Pop-Location
 }
 
-# Codigo distinto de 0 para que nadie tome esto por una ejecucion valida.
-exit 1
+if ($code -eq 0) {
+    Write-Host "Benchmark terminado. Resultados en $(Join-Path $RepoRoot 'benchmarks\results')." -ForegroundColor Green
+} else {
+    Write-Host "El benchmark termino con codigo $code." -ForegroundColor Red
+}
+exit $code

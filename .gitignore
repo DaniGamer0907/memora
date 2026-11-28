@@ -42,3 +42,6 @@ desktop/src-tauri/binaries/*.exe
 !benchmarks/results/.gitkeep
 
 *.md
+# Material local del equipo: no se versiona
+Reto.pdf
+WHATSAPP_MESSAGE.txt

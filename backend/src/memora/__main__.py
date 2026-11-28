@@ -12,7 +12,7 @@ def main() -> None:
     uvicorn.run(
         "memora.main:app",
         host=settings.memora_host,
-        port=settings.memora_port,
+        port=settings.serving_port,
         access_log=False,
     )
 
