@@ -1,7 +1,7 @@
 # MEMORA Desktop — paquete de contexto y construcción
 
 > **Estado:** propuesta y especificación inicial para desarrollar durante la hackathon.  
-> **Nombre provisional:** MEMORA (verificar disponibilidad del nombre antes de publicar como producto comercial).  
+> **Nombre:** MEMORA.  
 > **Objetivo del paquete:** permitir que Claude u otro modelo de programación entienda el concepto, las decisiones, el alcance y la demo esperada sin necesitar esta conversación.
 
 ## Empieza aquí
