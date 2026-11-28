@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import type { GraphEdge, GraphNode, Memory } from '../../api/models.ts'
 import { profileColor } from '../../lib/colors.ts'
+import { formatDate, formatScore, KIND_LABEL, STATUS_LABEL } from '../../lib/memory.ts'
 
 type NodeDetailPanelProps = {
   node: GraphNode | null
@@ -20,7 +22,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-// Versión mínima del Sprint 0; vigencia, edición e historial llegan en el Sprint 4.
+// Detalle de solo lectura; editar, archivar e historial viven en Memory Explorer.
 export default function NodeDetailPanel({
   node,
   memory,
@@ -60,12 +62,23 @@ export default function NodeDetailPanel({
           </span>
         </Row>
         <Row label="Categoría">{node.category}</Row>
-        <Row label="Tipo">{node.kind}</Row>
-        <Row label="Estado">{node.status}</Row>
-        <Row label="Importancia">{node.importance.toFixed(2)}</Row>
-        {memory && <Row label="Confianza">{memory.confidence.toFixed(2)}</Row>}
+        <Row label="Tipo">{KIND_LABEL[node.kind]}</Row>
+        <Row label="Estado">{STATUS_LABEL[node.status]}</Row>
+        <Row label="Importancia">{formatScore(node.importance)}</Row>
+        <Row label="Accesos">{node.access_count ?? 0}</Row>
+        {memory && <Row label="Confianza">{formatScore(memory.confidence)}</Row>}
         {memory && <Row label="Consentimiento">{memory.consent_status}</Row>}
+        {memory && <Row label="Actualizado">{formatDate(memory.updated_at)}</Row>}
+        {memory && <Row label="Último acceso">{formatDate(memory.last_accessed_at)}</Row>}
+        {memory && <Row label="Vigente hasta">{memory.expires_at ? formatDate(memory.expires_at) : 'sin expiración'}</Row>}
       </dl>
+
+      <Link
+        to={`/memories?memory=${encodeURIComponent(node.id)}`}
+        className="mt-4 inline-block text-xs text-accent underline"
+      >
+        Abrir en Memory Explorer (editar, archivar, historial)
+      </Link>
 
       <h3 className="mt-5 mb-2 font-medium">Relaciones ({related.length})</h3>
       {related.length === 0 ? (
@@ -81,7 +94,7 @@ export default function NodeDetailPanel({
                 {other?.label ?? 'Recuerdo no visible'}
                 <span className="ml-2 text-xs text-muted">{edge.relation_type}</span>
               </span>
-              <span className="tabular-nums text-muted">peso {edge.weight.toFixed(2)}</span>
+              <span className="tabular-nums text-muted">peso {formatScore(edge.weight)}</span>
             </li>
           ))}
         </ul>

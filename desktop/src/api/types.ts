@@ -1,5 +1,5 @@
 /**
- * ⚠️ PROVISIONAL — escrito a mano en el Sprint 0.
+ * ⚠️ PROVISIONAL — escrito a mano a partir de backend/src/memora/domain/models.py.
  *
  * Este archivo se sustituye por el generado con `npm run gen:types`
  * (openapi-typescript contra http://127.0.0.1:8765/openapi.json) en cuanto el

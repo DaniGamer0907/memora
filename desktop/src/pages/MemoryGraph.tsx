@@ -12,7 +12,7 @@ import WeightedEdge, { type WeightedFlowEdge } from '../components/graph/Weighte
 import MockBadge from '../components/MockBadge.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ProfileSelect from '../components/ProfileSelect.tsx'
-import { circularLayout, nodeDiameter } from '../lib/graph.ts'
+import { clusteredLayout, nodeDiameter } from '../lib/graph.ts'
 import { STATUS_LABEL } from '../lib/memory.ts'
 import { fieldClass, labelClass } from '../lib/ui.ts'
 
@@ -58,14 +58,15 @@ export default function MemoryGraph() {
   )
 
   const nodes = useMemo<MemoryFlowNode[]>(() => {
-    const positions = circularLayout(graph.nodes.length, Math.max(210, graph.nodes.length * 28))
-    return graph.nodes.map((memory, index) => {
+    const positions = clusteredLayout(graph.nodes)
+    return graph.nodes.map((memory) => {
       const size = nodeDiameter(memory.importance)
+      const center = positions.get(memory.id) ?? { x: 0, y: 0 }
       return {
         id: memory.id,
         type: 'memory',
         // circularLayout da centros; React Flow posiciona por la esquina superior izquierda.
-        position: { x: positions[index].x - size / 2, y: positions[index].y - size / 2 },
+        position: { x: center.x - size / 2, y: center.y - size / 2 },
         data: { memory },
       }
     })
