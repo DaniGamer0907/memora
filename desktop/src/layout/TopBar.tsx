@@ -7,7 +7,7 @@ export default function TopBar() {
   const current = NAV_ITEMS.find((item) => pathname.startsWith(item.path))
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border px-6">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border px-4 lg:px-6">
       <p className="text-sm text-muted">
         MEMORA <span aria-hidden="true">/</span>{' '}
         <span className="text-text">{current?.label ?? ''}</span>

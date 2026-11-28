@@ -21,6 +21,7 @@ import {
   secondaryButton,
 } from '../../lib/ui.ts'
 import ApiErrorNotice from '../ApiErrorNotice.tsx'
+import ConsentDialog, { type ConsentTarget } from '../consent/ConsentDialog.tsx'
 import MemoryVersions from './MemoryVersions.tsx'
 
 type MemoryDetailProps = {
@@ -72,10 +73,12 @@ function MemoryDetailBody({
   const [content, setContent] = useState(memory.content)
   const [importance, setImportance] = useState(String(memory.importance))
   const [reason, setReason] = useState('')
+  const [consentTarget, setConsentTarget] = useState<ConsentTarget | null>(null)
   const update = useUpdateMemory()
   const archive = useArchiveMemory()
   const remove = useDeleteMemory()
 
+  const canApprove = memory.status === 'pending'
   const canArchive = memory.status === 'active' || memory.status === 'pending'
   const canDelete = memory.status !== 'deleted'
 
@@ -173,6 +176,31 @@ function MemoryDetailBody({
         </p>
       ) : (
         <>
+          {mode === 'view' && canApprove && (
+            <div className="flex flex-col gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2.5">
+              <p className="text-xs">
+                Este recuerdo está pendiente
+                {memory.consent_status === 'pending' ? ' de consentimiento' : ' de aprobación'}: no se
+                recupera hasta que lo apruebes.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setConsentTarget({
+                    memoryId: memory.id,
+                    summary: memory.content,
+                    category: memory.category,
+                    profileName: profileName(memory.profile_id),
+                    sensitivity: memory.sensitivity,
+                  })
+                }
+                className={`${primaryButton} self-start`}
+              >
+                {memory.sensitivity !== 'normal' ? 'Revisar consentimiento' : 'Revisar y aprobar'}
+              </button>
+            </div>
+          )}
+
           {mode === 'view' && (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => switchMode('edit')} className={secondaryButton}>
@@ -285,6 +313,13 @@ function MemoryDetailBody({
           )}
         </>
       )}
+
+      <ConsentDialog
+        target={consentTarget}
+        onClose={() => setConsentTarget(null)}
+        // La lista se recarga sola (useApproveMemory invalida 'memories').
+        onApproved={() => undefined}
+      />
 
       <div className="border-t border-border pt-4">
         <p className="mb-2 font-medium">Historial de versiones</p>

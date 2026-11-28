@@ -1,13 +1,15 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import AppLayout from './layout/AppLayout.tsx'
 import type { IconName } from './layout/Icon.tsx'
-import AgentProfiles from './pages/AgentProfiles.tsx'
-import Benchmarks from './pages/Benchmarks.tsx'
-import MemoryExplorer from './pages/MemoryExplorer.tsx'
-import MemoryGraph from './pages/MemoryGraph.tsx'
-import Models from './pages/Models.tsx'
-import Overview from './pages/Overview.tsx'
-import Settings from './pages/Settings.tsx'
+import {
+  AgentProfiles,
+  Benchmarks,
+  MemoryExplorer,
+  MemoryGraph,
+  Models,
+  Overview,
+  Settings,
+} from './pages/lazy.ts'
 
 export type NavItem = {
   path: string

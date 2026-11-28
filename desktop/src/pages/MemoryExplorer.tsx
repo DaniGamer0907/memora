@@ -59,7 +59,7 @@ function SelectFilter<T extends string>({ id, label, value, options, labels, onC
   )
 }
 
-function MemoriesTab() {
+function MemoriesTab({ initialSelectedId }: { initialSelectedId: string | null }) {
   const { profiles } = useProfiles()
   const [profileId, setProfileId] = useState('')
   const [status, setStatus] = useState<MemoryStatus | ''>('')
@@ -67,7 +67,8 @@ function MemoriesTab() {
   const [scope, setScope] = useState<MemoryScope | ''>('')
   const [category, setCategory] = useState('')
   const [search, setSearch] = useState('')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  // ?memory=<id> (p. ej. desde el grafo) preselecciona un recuerdo.
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId)
   // Evita una petición por cada tecla en los campos de texto.
   const deferredSearch = useDeferredValue(search.trim())
   const deferredCategory = useDeferredValue(category.trim())
@@ -220,7 +221,7 @@ export default function MemoryExplorer() {
       </div>
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === 'memories' && <MemoriesTab />}
+        {tab === 'memories' && <MemoriesTab initialSelectedId={searchParams.get('memory')} />}
         {tab === 'ingest' && (
           <IngestForm
             profiles={profiles}
