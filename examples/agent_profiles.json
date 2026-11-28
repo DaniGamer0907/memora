@@ -1,0 +1,59 @@
+[
+  {
+    "id": "travel_agent",
+    "name": "Travel Agent",
+    "description": "Asistente de viajes; recuerda destino, fechas, presupuesto y preferencias de viaje.",
+    "policy": {
+      "allow_categories": ["destination", "travel_budget", "travel_dates", "travel_preferences", "accessibility_needs"],
+      "deny_categories": ["academic_progress", "shopping_style"],
+      "sensitive_categories_require_consent": ["health", "allergy", "disability"],
+      "retention_days": {"travel_budget": 90, "travel_dates": 90, "destination": 180, "travel_preferences": null},
+      "max_retrieval": 5,
+      "allow_shared_scope": false,
+      "require_confirmation_for_sensitive": true
+    }
+  },
+  {
+    "id": "shopping_agent",
+    "name": "Shopping Agent",
+    "description": "Asistente de compras; recuerda presupuesto y preferencias de productos.",
+    "policy": {
+      "allow_categories": ["shopping_budget", "product_preferences", "size_preferences", "brand_preferences"],
+      "deny_categories": ["academic_progress", "travel_dates"],
+      "sensitive_categories_require_consent": ["health", "allergy", "financial_account"],
+      "retention_days": {"shopping_budget": 60, "product_preferences": 180, "size_preferences": 180, "brand_preferences": 180},
+      "max_retrieval": 5,
+      "allow_shared_scope": false,
+      "require_confirmation_for_sensitive": true
+    }
+  },
+  {
+    "id": "tutor_agent",
+    "name": "Tutor Agent",
+    "description": "Tutor; recuerda materias, carrera, progreso académico y preferencias de aprendizaje.",
+    "policy": {
+      "allow_categories": ["academic_program", "academic_progress", "subjects", "learning_preferences", "study_goals"],
+      "deny_categories": ["travel_budget", "shopping_style"],
+      "sensitive_categories_require_consent": ["health", "disability"],
+      "retention_days": {"academic_program": null, "academic_progress": 180, "subjects": 180, "learning_preferences": null, "study_goals": 90},
+      "max_retrieval": 5,
+      "allow_shared_scope": false,
+      "require_confirmation_for_sensitive": true
+    }
+  },
+  {
+    "id": "health_context_demo",
+    "name": "Health Context Demo (synthetic only)",
+    "description": "Perfil de demostración restringido para validar consentimiento y aislamiento de información sensible. No es un agente clínico.",
+    "policy": {
+      "allow_categories": ["health", "allergy"],
+      "deny_categories": ["shopping_budget", "academic_progress"],
+      "sensitive_categories_require_consent": ["health", "allergy"],
+      "retention_days": {"health": null, "allergy": null},
+      "max_retrieval": 3,
+      "allow_shared_scope": false,
+      "require_confirmation_for_sensitive": true,
+      "synthetic_data_only": true
+    }
+  }
+]

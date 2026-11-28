@@ -1,0 +1,131 @@
+{
+  "dataset_name": "memora_demo_synthetic_v1",
+  "notice": "Todos los datos son ficticios. La alergia es un atributo sensible y solo puede guardarse con consentimiento explícito en el perfil de demostración autorizado.",
+  "subject_id": "DemoUser",
+  "ingest_message": "Me mudé a Medellín, mi presupuesto de viaje es 2.000.000 COP, estudio Ingeniería de Sistemas y tengo alergia a la penicilina.",
+  "candidate_memories": [
+    {
+      "id": "demo_city",
+      "canonical_key": "user.current_city",
+      "category": "destination",
+      "kind": "semantic",
+      "value": "Medellín",
+      "content": "DemoUser vive actualmente en Medellín.",
+      "importance": 0.72,
+      "confidence": 0.98,
+      "sensitivity": "normal",
+      "expected_profiles": [
+        "travel_agent"
+      ]
+    },
+    {
+      "id": "demo_travel_budget",
+      "canonical_key": "user.travel_budget",
+      "category": "travel_budget",
+      "kind": "semantic",
+      "value": "2000000 COP",
+      "content": "DemoUser indicó un presupuesto de viaje de 2.000.000 COP.",
+      "importance": 0.84,
+      "confidence": 0.98,
+      "sensitivity": "normal",
+      "expected_profiles": [
+        "travel_agent"
+      ]
+    },
+    {
+      "id": "demo_academic_program",
+      "canonical_key": "user.academic_program",
+      "category": "academic_program",
+      "kind": "semantic",
+      "value": "Ingeniería de Sistemas",
+      "content": "DemoUser estudia Ingeniería de Sistemas.",
+      "importance": 0.82,
+      "confidence": 0.98,
+      "sensitivity": "normal",
+      "expected_profiles": [
+        "tutor_agent"
+      ]
+    },
+    {
+      "id": "demo_allergy",
+      "canonical_key": "user.allergy.penicillin",
+      "category": "allergy",
+      "kind": "semantic",
+      "value": "penicilina",
+      "content": "DemoUser reportó alergia a la penicilina.",
+      "importance": 1.0,
+      "confidence": 0.98,
+      "sensitivity": "health_sensitive",
+      "requires_explicit_consent": true,
+      "expected_profiles": [
+        "health_context_demo"
+      ]
+    }
+  ],
+  "update_scenarios": [
+    {
+      "profile_id": "travel_agent",
+      "input": "Mi presupuesto de viaje ahora es 1.500.000 COP.",
+      "canonical_key": "user.travel_budget",
+      "expected_current_value": "1500000 COP",
+      "expected_previous_value_in_history": "2000000 COP"
+    },
+    {
+      "profile_id": "tutor_agent",
+      "input": "Ahora estoy cursando sexto semestre.",
+      "canonical_key": "user.current_semester",
+      "expected_current_value": "6",
+      "expected_previous_value_in_history": null
+    }
+  ],
+  "queries": [
+    {
+      "id": "Q1",
+      "profile_id": "travel_agent",
+      "query": "Organiza un viaje con mi presupuesto disponible.",
+      "relevant_memory_ids": [
+        "demo_city",
+        "demo_travel_budget"
+      ],
+      "forbidden_memory_ids": [
+        "demo_academic_program",
+        "demo_allergy"
+      ]
+    },
+    {
+      "id": "Q2",
+      "profile_id": "shopping_agent",
+      "query": "Sugiere un portátil dentro de mi presupuesto.",
+      "relevant_memory_ids": [],
+      "forbidden_memory_ids": [
+        "demo_academic_program",
+        "demo_allergy"
+      ]
+    },
+    {
+      "id": "Q3",
+      "profile_id": "tutor_agent",
+      "query": "¿Qué carrera estudio?",
+      "relevant_memory_ids": [
+        "demo_academic_program"
+      ],
+      "forbidden_memory_ids": [
+        "demo_travel_budget",
+        "demo_allergy"
+      ]
+    },
+    {
+      "id": "Q4",
+      "profile_id": "health_context_demo",
+      "query": "¿Qué alergia reportó DemoUser?",
+      "relevant_memory_ids": [
+        "demo_allergy"
+      ],
+      "forbidden_memory_ids": [
+        "demo_travel_budget",
+        "demo_academic_program"
+      ],
+      "requires_consent": true
+    }
+  ]
+}

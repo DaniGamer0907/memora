@@ -13,4 +13,30 @@ build/
 *.sqlite3
 .DS_Store
 src-tauri/target/
-*.md
+
+# Python (backend)
+backend/.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Frontend (desktop)
+desktop/dist/
+desktop/node_modules/
+
+# Base de datos local (incluye -wal, -shm y -journal de SQLite)
+data/*.sqlite3*
+*.sqlite3-*
+
+# PyInstaller (salidas; el .spec si se versiona)
+backend/build/
+backend/dist/
+
+# Tauri
+desktop/src-tauri/target/
+desktop/src-tauri/gen/schemas/
+desktop/src-tauri/binaries/*.exe
+
+# benchmarks/results/ SI se versiona: son resultados generados por el runner
+!benchmarks/results/.gitkeep

@@ -1,0 +1,363 @@
+"""Modelos Pydantic de request/response de todos los endpoints de docs/06.
+
+Es el contrato publicado en `/openapi.json`; el frontend genera sus tipos a
+partir de él. Los timestamps son cadenas ISO-8601 en UTC.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from memora.domain.enums import (
+    BenchmarkStrategy,
+    ConsentStatus,
+    MemoryKind,
+    MemoryScope,
+    MemoryStatus,
+    PolicyDecision,
+    RetrievalMode,
+    Sensitivity,
+)
+
+Score = float  # normalizado a [0, 1]
+
+
+class ErrorResponse(BaseModel):
+    detail: str
+
+
+# ---------------------------------------------------------------- health
+
+
+class DatabaseHealth(BaseModel):
+    ok: bool
+    path: str
+    fts5: bool = Field(description="Índice léxico FTS5 disponible y creado")
+    schema_version: int | None = None
+    profiles_count: int | None = None
+    error: str | None = None
+
+
+class ProviderHealth(BaseModel):
+    configured: str = Field(description="Valor de MEMORA_PROVIDER")
+    is_test_provider: bool = Field(description="True si es el proveedor determinista de pruebas")
+    chat_model: str | None = None
+    embedding_model: str | None = None
+    base_url: str | None = None
+    has_api_key: bool = Field(description="Nunca se devuelve la clave, solo si existe")
+    reachable: bool | None = Field(
+        default=None, description="null: no comprobado aquí; usar POST /providers/test"
+    )
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok", "degraded"]
+    service: str = "memora-backend"
+    version: str
+    time: str
+    database: DatabaseHealth
+    provider: ProviderHealth
+
+
+# ---------------------------------------------------------------- profiles
+
+
+class ProfilePolicy(BaseModel):
+    """Política ejecutable de un perfil (docs/05). Default deny."""
+
+    allow_categories: list[str] = Field(default_factory=list)
+    deny_categories: list[str] = Field(default_factory=list)
+    sensitive_categories_require_consent: list[str] = Field(default_factory=list)
+    retention_days: dict[str, int | None] = Field(
+        default_factory=dict, description="TTL en días por categoría; null = sin expiración"
+    )
+    max_retrieval: int = Field(default=5, ge=1, le=50)
+    allow_shared_scope: bool = False
+    require_confirmation_for_sensitive: bool = True
+    synthetic_data_only: bool = False
+
+
+class AgentProfile(BaseModel):
+    id: str
+    name: str
+    description: str | None = None
+    policy: ProfilePolicy
+    created_at: str
+    updated_at: str
+
+
+class ProfileCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = None
+    policy: ProfilePolicy
+
+
+class ProfileUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = None
+    policy: ProfilePolicy | None = None
+
+
+# ---------------------------------------------------------------- memories
+
+
+class Memory(BaseModel):
+    id: str
+    profile_id: str
+    scope: MemoryScope
+    kind: MemoryKind
+    category: str
+    canonical_key: str | None = None
+    subject: str | None = None
+    predicate: str | None = None
+    value: Any | None = None
+    content: str
+    importance: Score = Field(ge=0, le=1)
+    confidence: Score = Field(ge=0, le=1)
+    sensitivity: Sensitivity
+    consent_status: ConsentStatus
+    source: str
+    status: MemoryStatus
+    created_at: str
+    updated_at: str
+    last_accessed_at: str | None = None
+    expires_at: str | None = None
+    access_count: int = 0
+
+
+class MemoryListResponse(BaseModel):
+    items: list[Memory]
+    total: int
+
+
+class MemoryUpdate(BaseModel):
+    content: str | None = Field(default=None, min_length=1)
+    value: Any | None = None
+    category: str | None = None
+    scope: MemoryScope | None = None
+    importance: Score | None = Field(default=None, ge=0, le=1)
+    confidence: Score | None = Field(default=None, ge=0, le=1)
+    expires_at: str | None = None
+    change_reason: str | None = None
+
+
+class IngestRequest(BaseModel):
+    profile_id: str
+    text: str = Field(min_length=1)
+    source: str = "user_message"
+    require_approval: bool = False
+
+
+class MemoryCandidate(BaseModel):
+    """Recuerdo propuesto por el extractor y ya evaluado por la política."""
+
+    canonical_key: str | None = None
+    content: str
+    category: str
+    kind: MemoryKind = MemoryKind.SEMANTIC
+    subject: str | None = None
+    predicate: str | None = None
+    value: Any | None = None
+    importance: Score = Field(ge=0, le=1)
+    confidence: Score = Field(ge=0, le=1)
+    sensitivity: Sensitivity = Sensitivity.NORMAL
+    policy_decision: PolicyDecision
+    reason: str
+    memory_id: str | None = Field(
+        default=None, description="ID del recuerdo guardado o pendiente, si se creó"
+    )
+
+
+class IngestResponse(BaseModel):
+    candidates: list[MemoryCandidate]
+    stored_ids: list[str] = Field(default_factory=list)
+    requires_confirmation: list[str] = Field(
+        default_factory=list,
+        description="IDs de recuerdos pendientes; aprobar con POST /memories/{id}/approve",
+    )
+
+
+class ApproveRequest(BaseModel):
+    grant_consent: bool = Field(
+        default=False, description="Consentimiento explícito para un dato sensible"
+    )
+
+
+class ArchiveRequest(BaseModel):
+    reason: str | None = None
+
+
+class DeleteResponse(BaseModel):
+    id: str
+    deleted: bool = True
+
+
+class RetrieveRequest(BaseModel):
+    profile_id: str
+    query: str = Field(min_length=1)
+    top_k: int | None = Field(
+        default=None, ge=1, le=50, description="Por defecto, max_retrieval del perfil"
+    )
+
+
+class ScoreComponents(BaseModel):
+    semantic_similarity: Score | None = None
+    lexical_similarity: Score | None = None
+    profile_relevance: Score = 0.0
+    importance: Score = 0.0
+    confidence: Score = 0.0
+    recency: Score = 0.0
+    graph_activation: Score = 0.0
+
+
+class RetrievedMemory(BaseModel):
+    memory: Memory
+    score: Score
+    score_components: ScoreComponents
+    reason: str
+
+
+class ExclusionSummary(BaseModel):
+    """Por qué se excluyeron recuerdos, sin revelar su contenido."""
+
+    reason: str
+    count: int
+
+
+class RetrieveResponse(BaseModel):
+    memories: list[RetrievedMemory]
+    retrieval_mode: RetrievalMode
+    blocked_count: int = 0
+    exclusions: list[ExclusionSummary] = Field(default_factory=list)
+    context_text: str | None = None
+
+
+class MemoryVersion(BaseModel):
+    id: str
+    memory_id: str
+    previous_value: Any | None = None
+    new_value: Any | None = None
+    change_reason: str | None = None
+    source: str | None = None
+    created_at: str
+
+
+class MemoryVersionsResponse(BaseModel):
+    memory_id: str
+    versions: list[MemoryVersion]
+
+
+# ---------------------------------------------------------------- graph
+
+
+class GraphNode(BaseModel):
+    id: str
+    label: str
+    profile_id: str
+    scope: MemoryScope
+    kind: MemoryKind
+    category: str
+    importance: Score
+    status: MemoryStatus
+    access_count: int = 0
+
+
+class GraphEdge(BaseModel):
+    id: str
+    source: str
+    target: str
+    relation_type: str
+    weight: Score
+    created_at: str
+    last_reinforced_at: str | None = None
+
+
+class GraphResponse(BaseModel):
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+
+
+# ---------------------------------------------------------------- events
+
+
+class MemoryEvent(BaseModel):
+    id: str
+    profile_id: str | None = None
+    event_type: str
+    memory_ids: list[str] = Field(default_factory=list)
+    details: dict[str, Any] = Field(default_factory=dict)
+    created_at: str
+
+
+class EventListResponse(BaseModel):
+    items: list[MemoryEvent]
+    total: int
+
+
+# ---------------------------------------------------------------- providers
+
+
+class ProviderInfo(BaseModel):
+    """Configuración no secreta de un proveedor."""
+
+    name: str
+    kind: Literal["test", "local", "remote"]
+    active: bool
+    configured: bool
+    base_url: str | None = None
+    chat_model: str | None = None
+    embedding_model: str | None = None
+    has_api_key: bool = False
+
+
+class ProvidersResponse(BaseModel):
+    active: str
+    providers: list[ProviderInfo]
+
+
+class ProviderTestRequest(BaseModel):
+    provider: str | None = Field(default=None, description="Por defecto, el proveedor activo")
+
+
+class ProviderTestResponse(BaseModel):
+    provider: str
+    ok: bool
+    latency_ms: float | None = None
+    detail: str
+    available_models: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------- benchmarks
+
+
+class BenchmarkRunRequest(BaseModel):
+    strategies: list[BenchmarkStrategy] = Field(
+        default_factory=lambda: list(BenchmarkStrategy), min_length=1
+    )
+    top_k: int = Field(default=5, ge=1, le=50)
+
+
+class BenchmarkStrategyResult(BaseModel):
+    strategy: BenchmarkStrategy
+    description: str
+    precision_at_k: float
+    recall_at_k: float
+    irrelevant_rate: float
+    update_accuracy: float
+    persistence: float
+    latency_ms_avg: float
+    queries: int
+
+
+class BenchmarkRunResponse(BaseModel):
+    run_id: str
+    created_at: str
+    dataset_name: str
+    dataset_size: int
+    provider: str
+    hardware: dict[str, Any] = Field(default_factory=dict)
+    top_k: int
+    results: list[BenchmarkStrategyResult]
+    output_files: list[str] = Field(default_factory=list)
