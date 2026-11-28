@@ -11,7 +11,7 @@ services:
     plan: free
     # Desde la raiz del repo (no rootDir): el seed lee examples/agent_profiles.json.
     # -e: el paquete se queda enlazado al codigo del repo, asi REPO_ROOT apunta a examples/.
-    buildCommand: pip install -e ./backend
+    buildCommand: cd backend && pip install -r requirements.txt
     startCommand: python -m memora
     envVars:
       - key: PYTHON_VERSION
