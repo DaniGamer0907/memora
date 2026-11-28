@@ -49,7 +49,7 @@ export default function NodeDetailPanel({
     <aside className="rounded-xl border border-border bg-surface p-5 text-sm">
       <p className="text-xs text-muted">Recuerdo seleccionado</p>
       <h2 className="mt-1 text-lg font-semibold">{node.label}</h2>
-      {memory && <p className="mt-2 text-muted">{memory.content}</p>}
+      {memory && memory.content !== node.label && <p className="mt-2 text-muted">{memory.content}</p>}
 
       <dl className="mt-4">
         <Row label="Perfil">

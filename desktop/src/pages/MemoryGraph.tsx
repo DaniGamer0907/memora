@@ -159,7 +159,7 @@ export default function MemoryGraph() {
             onChange={(e) => setIncludeInactive(e.target.checked)}
             className="size-4 accent-[var(--color-accent)]"
           />
-          Incluir archivados / expirados
+          Incluir pendientes, archivados y expirados
         </label>
       </div>
 

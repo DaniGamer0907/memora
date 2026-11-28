@@ -26,7 +26,7 @@ class ScoreWeights:
     importance: float = 0.15
     confidence: float = 0.10
     recency: float = 0.10
-    graph_activation: float = 0.07  # Sprint 3; hoy graph_activation = 0
+    graph_activation: float = 0.07  # activación de vecinos del grafo (estrategia C)
     usage_frequency: float = 0.03  # peso bajo: nunca domina la importancia
 
     def total(self) -> float:
@@ -95,7 +95,7 @@ def build_components(
         importance=_clamp(memory.importance),
         confidence=_clamp(memory.confidence),
         recency=recency(memory, policy, now),
-        graph_activation=_clamp(graph_activation),  # punto de extension del Sprint 3
+        graph_activation=_clamp(graph_activation),
         usage_frequency=usage_frequency(memory.access_count),
     )
 
@@ -120,14 +120,20 @@ def combine(components: ScoreComponents, weights: ScoreWeights = DEFAULT_WEIGHTS
 
 
 def explain(
-    memory: Memory, components: ScoreComponents, matched_terms: tuple[str, ...]
+    memory: Memory,
+    components: ScoreComponents,
+    matched_terms: tuple[str, ...],
+    graph_note: str | None = None,
 ) -> str:
-    """Motivo legible en espanol. Solo menciona terminos de la propia consulta y metadatos."""
+    """Motivo legible en espanol. Solo menciona terminos de la propia consulta, metadatos y, si
+    entro o subio por el grafo, `graph_note` (tipo de relacion y peso, nunca contenido)."""
     parts: list[str] = []
     if matched_terms:
         parts.append("coincide con «" + "», «".join(matched_terms) + "» de la consulta")
     if components.profile_relevance > 0:
         parts.append(f"la categoría '{memory.category}' es relevante para lo que se pregunta")
+    if graph_note:
+        parts.append(graph_note)
     if components.importance >= 0.7:
         parts.append(f"importancia alta ({components.importance:.2f})")
     if components.confidence >= 0.9:

@@ -30,18 +30,25 @@ Reglas que cruzan la tabla:
   Su `consent_status` es `pending` mientras esa sensibilidad no sea normal, y `not_required` si no.
 - Un activo no cambia de sensibilidad ni de consentimiento al ingerir (solo valor, contenido,
   importancia, confianza y vigencia).
+
+Grafo (Sprint 3, graph.linking): los recuerdos NUEVOS de un mismo mensaje quedan unidos por un
+`related_to` débil (los duplicados y las actualizaciones no crean aristas). Al aprobar, el
+pendiente que sustituye al activo crea `supersedes` hacia él.
 """
 
 from __future__ import annotations
 
 import sqlite3
 from dataclasses import replace
+from datetime import datetime, timezone
 from typing import Any
 
 from memora.db.connection import begin_write
 from memora.domain.enums import ConsentStatus, MemoryStatus, PolicyDecision, Sensitivity
 from memora.domain.models import IngestResponse, Memory, MemoryCandidate
 from memora.extraction.base import ExtractedCandidate, Extractor
+from memora.graph import linking
+from memora.graph.reinforcement import DEFAULT_GRAPH_PARAMS, GraphParams
 from memora.policy.engine import PolicyOutcome, can_activate, evaluate_candidate
 from memora.repositories import events as events_repo
 from memora.repositories import memories as memories_repo
@@ -194,6 +201,13 @@ def _supersede_active(conn: sqlite3.Connection, memory: Memory) -> None:
             source_memory_id=previous.id,
         )
         memories_repo.set_status(conn, previous.id, MemoryStatus.SUPERSEDED)
+        linking.link_supersedes(
+            conn,
+            profile_id=memory.profile_id,
+            new_id=memory.id,
+            old_id=previous.id,
+            now=datetime.now(timezone.utc),
+        )
 
 
 def ingest(
@@ -204,6 +218,7 @@ def ingest(
     source: str,
     require_approval: bool,
     extractor: Extractor,
+    graph_params: GraphParams = DEFAULT_GRAPH_PARAMS,
 ) -> IngestResponse:
     """Procesa un texto. Ver la tabla del módulo para el resultado según lo que ya exista."""
     begin_write(conn)  # leer-y-luego-escribir sin carreras entre ingestas concurrentes
@@ -214,6 +229,7 @@ def ingest(
     candidates: list[MemoryCandidate] = []
     stored_ids: list[str] = []
     pending_ids: list[str] = []
+    born_ids: list[str] = []  # recuerdos NUEVOS de este mensaje (para enlazarlos en el grafo)
     counts = {"created": 0, "updated": 0, "duplicate": 0, "pending": 0, "denied": 0}
 
     extracted = extractor.extract(text)
@@ -318,6 +334,7 @@ def ingest(
                 expires_at=outcome.expires_at,
             )
             memory_id = created.id
+            born_ids.append(created.id)
             if activate:
                 counts["created"] += 1
                 stored_ids.append(created.id)
@@ -335,6 +352,13 @@ def ingest(
             )
         candidates.append(_candidate_model(cand, reported, memory_id))
 
+    linking.link_same_message(
+        conn,
+        born_ids,
+        profile_id=profile_id,
+        now=datetime.now(timezone.utc),
+        params=graph_params,
+    )
     events_repo.log_event(
         conn,
         event_type="ingest",

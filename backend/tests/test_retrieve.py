@@ -271,7 +271,7 @@ def test_desglose_de_score_en_rango_y_ordenado(client, populated):
         assert 0 <= item["score"] <= 1
         comps = item["score_components"]
         assert comps["semantic_similarity"] is None
-        assert comps["graph_activation"] == 0
+        assert 0 <= comps["graph_activation"] <= 1  # C: puede haber activación de vecinos
         for name, value in comps.items():
             if value is not None:
                 assert 0 <= value <= 1, name

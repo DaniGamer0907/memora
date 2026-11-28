@@ -193,7 +193,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Nodos/aristas filtrados por perfil */
+        /**
+         * Nodos/aristas filtrados por perfil
+         * @description Vista de gestión del propio usuario (como GET /memories). Sin `profile_id`, todos los
+         *     perfiles; nunca aparece una arista cuyo extremo no esté en la respuesta.
+         */
         get: operations["get_graph_graph_get"];
         put?: never;
         post?: never;
@@ -1397,7 +1401,7 @@ export interface operations {
         parameters: {
             query?: {
                 profile_id?: string | null;
-                /** @description Incluir recuerdos archivados/expirados/supersedidos */
+                /** @description Incluir recuerdos pendientes/archivados/expirados/sustituidos */
                 include_inactive?: boolean;
                 min_weight?: number;
             };
@@ -1423,15 +1427,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Pendiente de un sprint posterior */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

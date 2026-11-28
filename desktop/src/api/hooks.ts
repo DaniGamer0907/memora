@@ -230,7 +230,8 @@ export type GraphResult = {
   refetch: () => void
 }
 
-const INACTIVE_STATUSES = new Set(['archived', 'expired', 'superseded', 'deleted'])
+// Igual que GET /graph (Sprint 3): sin include_inactive solo salen los recuerdos activos.
+const INACTIVE_STATUSES = new Set(['pending', 'archived', 'expired', 'superseded', 'deleted'])
 
 /** Aplica a los mocks los mismos filtros que GET /graph aplica en el backend. */
 function filterMockGraph(filters: GraphFilters): GraphResponse {
