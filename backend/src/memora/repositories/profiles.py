@@ -10,12 +10,27 @@ from memora.domain.ids import utcnow_iso
 from memora.domain.models import AgentProfile, ProfilePolicy
 
 
+def _tolerant_policy(raw: dict[str, Any]) -> dict[str, Any]:
+    """Un perfil guardado con TTL fuera de rango (BD antigua) no debe tumbar la ingesta:
+    se acota a [1, 3650] y lo que no es un entero pasa a «sin expiración»."""
+    days = raw.get("retention_days")
+    if isinstance(days, dict):
+        raw = {
+            **raw,
+            "retention_days": {
+                k: (min(max(v, 1), 3650) if isinstance(v, int) and not isinstance(v, bool) else None)
+                for k, v in days.items()
+            },
+        }
+    return raw
+
+
 def _row_to_profile(row: sqlite3.Row) -> AgentProfile:
     return AgentProfile(
         id=row["id"],
         name=row["name"],
         description=row["description"],
-        policy=ProfilePolicy.model_validate(json.loads(row["policy_json"])),
+        policy=ProfilePolicy.model_validate(_tolerant_policy(json.loads(row["policy_json"]))),
         created_at=row["created_at"],
         updated_at=row["updated_at"],
     )

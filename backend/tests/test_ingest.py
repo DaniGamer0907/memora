@@ -106,12 +106,16 @@ def test_profiles_are_isolated(client: TestClient):
     assert client.get("/memories", params={"profile_id": "travel_agent"}).json()["total"] == 1
 
 
-def test_list_filters_and_q_not_implemented(client: TestClient):
+def test_list_filters_and_q_lexical_search(client: TestClient):
     _ingest(client, "travel_agent", "Me mudé a Medellín y mi presupuesto de viaje es 2.000.000 COP")
     by_cat = client.get("/memories", params={"category": "destination"}).json()
     assert by_cat["total"] == 1
     assert client.get("/memories", params={"limit": 1}).json()["items"].__len__() == 1
-    assert client.get("/memories", params={"q": "viaje"}).status_code == 501
+    found = client.get("/memories", params={"q": "viaje"})
+    assert found.status_code == 200
+    assert [m["category"] for m in found.json()["items"]] == ["travel_budget"]
+    assert client.get("/memories", params={"q": "medellin"}).json()["total"] == 1
+    assert client.get("/memories", params={"q": "zzzinexistente"}).json()["total"] == 0
 
 
 def test_events_never_contain_text_or_sensitive_data(client: TestClient, conn: sqlite3.Connection):

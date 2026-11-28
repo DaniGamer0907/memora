@@ -373,3 +373,38 @@ Responsable: P3. Entre paréntesis, quién aporta cada punto.
 4. **Archivos sin versionar en `main`:** `.env.example`, `assets/`, `examples/`, `prompts/`, `WHATSAPP_MESSAGE.txt` y `Reto.pdf` aún no están en git. ¿Se versionan `Reto.pdf` y `WHATSAPP_MESSAGE.txt` en un repo que será público?
 5. **Entorno de las otras dos máquinas.** La revisión de entorno solo cubre un portátil. Rust y Build Tools solo hacen falta en la máquina que empaquete (P3).
 6. **`--reload` de uvicorn** no va activado por defecto en `dev.ps1`; se activa con `-Reload`.
+
+---
+
+## 14. Factor de innovación (qué se afirma y qué no)
+
+Se adopta solo lo que es demostrable con el código real. No se construye nada nuevo de backend para esto durante la hackathon.
+
+### Mensaje diferenciador (para el pitch y el README)
+- **Política aplicada en código, no interpretada por un LLM.** Un perfil no puede guardar ni recuperar lo que su política prohíbe, aunque el modelo lo proponga.
+- **Consentimiento explícito para datos sensibles**, con una lista base (`health`, `allergy`, `disability`, `financial_account`) que el perfil no puede desactivar.
+- **Decisiones explicables:** qué regla permitió o denegó cada candidato, y por qué se recuperó cada recuerdo (puntuación desglosada).
+- **Historial temporal en SQLite, sin base de datos de grafos:** versiones por recuerdo y eventos de auditoría sin contenido.
+- **Extracción sin LLM como modo válido:** funciona sin conexión y con coste cero de tokens.
+
+### Qué se hace en la hackathon
+| Sprint | Quién | Añadido |
+|---|---|---|
+| S3 | P1 | `GET /graph` con relaciones reales y refuerzo por co-uso (ya previsto). Sin esto no se puede hablar de «grafo temporal». |
+| S4 | P2 | En el panel del nodo: motivo de la decisión de política e historial de versiones (`GET /memories/{id}/versions`). En la ingesta: lista de candidatos con decisión y motivo. Los datos ya salen de la API. |
+| S4 | P2 | Editor simple de la política del perfil (categorías permitidas, denegadas, sensibles y caducidad) sobre `PATCH /profiles/{id}`. Es el «reglas configurables» real. |
+| S5 | P3 | Benchmark sin cambios: P@K, R@K, Irrelevant Rate, Update Accuracy, Persistence y latencia. |
+| S6 | P3 | README y pitch con el mensaje diferenciador de arriba. |
+
+### Qué NO se hace ni se afirma
+- **Sin métrica de «ahorro de tokens» en el benchmark.** El extractor es determinista (0 tokens) y el extractor LLM no existe; cualquier cifra sería inventada.
+- **Sin «memoria diferencial» por comparación de turnos.** MEMORA no guarda turnos de conversación (regla del reto).
+- **Sin reglas tipo `user_explicitly_stated` / `after_turns` / `unless referenced_later`.** Necesitan un LLM que las interprete, lo que rompe «el LLM propone, el código decide».
+- **Sin matriz de competencia con ❌ sin verificar.** Mem0 tiene instrucciones personalizadas, comparación con recuerdos existentes e historial; Zep tiene tipos de entidad propios y servicio gestionado. Cualquier comparación se verifica contra la documentación vigente antes de presentarla, y se formula como «configurado por prompt vs. aplicado en código».
+- **Sin la frase «listo para activarse en la siguiente iteración».** El pitch afirma solo lo que la demo muestra.
+
+### Después de la hackathon (orden sugerido)
+1. Editor completo de políticas por perfil en la UI, con validación y vista previa del efecto sobre recuerdos existentes.
+2. Línea temporal por recuerdo y colores por estado en el grafo (nuevo / modificado / sin cambios), sobre versiones y eventos.
+3. Extractor LLM con un filtro previo por reglas que decide si vale la pena llamar al modelo. Aquí sí se mide el ahorro de tokens y de latencia frente a «llamar siempre», con el runner real.
+4. Política retroactiva configurable (hoy la caducidad no se recalcula al cambiar `retention_days`).

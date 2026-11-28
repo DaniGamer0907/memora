@@ -10,11 +10,14 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/src/memora/config.py -> raíz del repo
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
 class Settings(BaseSettings):
@@ -37,6 +40,16 @@ class Settings(BaseSettings):
     memora_host: str = "127.0.0.1"
     memora_port: int = 8765
     memora_database_path: str = "./data/memora.sqlite3"
+
+    @field_validator("memora_host")
+    @classmethod
+    def _loopback_only(cls, value: str) -> str:
+        if value.strip().lower() not in LOOPBACK_HOSTS:
+            raise ValueError(
+                f"MEMORA_HOST={value!r} no permitido: la API sin autenticación solo puede "
+                f"escuchar en loopback ({', '.join(sorted(LOOPBACK_HOSTS))})."
+            )
+        return value.strip().lower()
 
     @property
     def database_path(self) -> Path:

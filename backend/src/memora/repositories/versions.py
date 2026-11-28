@@ -38,13 +38,25 @@ def add_version(
     new_value: Any,
     change_reason: str | None,
     source: str | None,
+    source_memory_id: str | None = None,
 ) -> MemoryVersion:
+    """Añade una versión. `source_memory_id`: si `previous_value` es copia del valor de otro
+    recuerdo, cuyo borrado debe llevarse esta copia (CASCADE)."""
     version_id = new_id("ver")
     now = utcnow_iso()
     conn.execute(
         "INSERT INTO memory_versions (id, memory_id, previous_value_json, new_value_json, "
-        "change_reason, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (version_id, memory_id, _dump(previous_value), _dump(new_value), change_reason, source, now),
+        "change_reason, source, created_at, source_memory_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            version_id,
+            memory_id,
+            _dump(previous_value),
+            _dump(new_value),
+            change_reason,
+            source,
+            now,
+            source_memory_id,
+        ),
     )
     return MemoryVersion(
         id=version_id,
