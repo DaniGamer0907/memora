@@ -18,6 +18,7 @@ npm run dev                         # http://127.0.0.1:5173
 | `npm run build` | Typecheck (`tsc -b`) + build de producción en `dist/` |
 | `npm run typecheck` | Solo typecheck |
 | `npm run lint` | oxlint |
+| `npm test` | Tests con Vitest + Testing Library (jsdom, `fetch` simulado); `npm run test:watch` en modo interactivo |
 | `npm run gen:types` | Regenera `src/api/types.ts` desde `http://127.0.0.1:8765/openapi.json` (backend arrancado) |
 
 ## Backend y datos de demo

@@ -24,10 +24,11 @@ export default function HealthBadge() {
     <div
       role="status"
       title={title}
-      className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
+      className="flex shrink-0 items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
     >
       <span className={`size-2.5 rounded-full ${dot}`} aria-hidden="true" />
-      <span>{label}</span>
+      {/* En anchos pequeños solo el punto; el texto queda para lectores de pantalla y en title. */}
+      <span className="sr-only sm:not-sr-only">{label}</span>
       {health.isError && (
         <button
           type="button"

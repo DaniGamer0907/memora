@@ -59,21 +59,33 @@ function SelectFilter<T extends string>({ id, label, value, options, labels, onC
   )
 }
 
-function MemoriesTab({ initialSelectedId }: { initialSelectedId: string | null }) {
+type UrlSelection = {
+  /** ?memory=<id>: recuerdo preseleccionado (p. ej. desde el grafo). */
+  memory: string | null
+  /** ?q=<texto>: búsqueda en el contenido (búsqueda global, D-008). */
+  q: string | null
+  /** ?profile=<id>: filtro por perfil (búsqueda global, D-008). */
+  profile: string | null
+}
+
+function MemoriesTab({ url }: { url: UrlSelection }) {
   const { profiles } = useProfiles()
-  const [profileId, setProfileId] = useState('')
+  const [profileId, setProfileId] = useState(url.profile ?? '')
   const [status, setStatus] = useState<MemoryStatus | ''>('')
   const [kind, setKind] = useState<MemoryKind | ''>('')
   const [scope, setScope] = useState<MemoryScope | ''>('')
   const [category, setCategory] = useState('')
-  const [search, setSearch] = useState('')
-  // ?memory=<id> (p. ej. desde el grafo) preselecciona un recuerdo. Si el parámetro
-  // cambia sin desmontar la pestaña, la selección lo sigue (ajuste durante el render).
-  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId)
-  const [lastParam, setLastParam] = useState(initialSelectedId)
-  if (initialSelectedId !== lastParam) {
-    setLastParam(initialSelectedId)
-    setSelectedId(initialSelectedId)
+  const [search, setSearch] = useState(url.q ?? '')
+  const [selectedId, setSelectedId] = useState<string | null>(url.memory)
+  // Si la URL cambia sin desmontar la pestaña (p. ej. otra búsqueda global), el
+  // estado la sigue. Ajuste durante el render, sin efecto.
+  const urlKey = `${url.memory}|${url.q}|${url.profile}`
+  const [lastUrlKey, setLastUrlKey] = useState(urlKey)
+  if (urlKey !== lastUrlKey) {
+    setLastUrlKey(urlKey)
+    setSelectedId(url.memory)
+    if (url.q !== null) setSearch(url.q)
+    if (url.profile !== null) setProfileId(url.profile)
   }
   // Evita una petición por cada tecla en los campos de texto.
   const deferredSearch = useDeferredValue(search.trim())
@@ -227,7 +239,15 @@ export default function MemoryExplorer() {
       </div>
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === 'memories' && <MemoriesTab initialSelectedId={searchParams.get('memory')} />}
+        {tab === 'memories' && (
+          <MemoriesTab
+            url={{
+              memory: searchParams.get('memory'),
+              q: searchParams.get('q'),
+              profile: searchParams.get('profile'),
+            }}
+          />
+        )}
         {tab === 'ingest' && (
           <IngestForm
             profiles={profiles}

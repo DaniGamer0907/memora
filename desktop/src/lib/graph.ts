@@ -45,6 +45,8 @@ export function clusteredLayout(nodes: { id: string; profile_id: string; importa
   // Radio interior de cada grupo: lo justo para que sus nodos no se solapen.
   const clusters = [...groups.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
+    // Orden estable dentro del grupo: el backend puede devolver los nodos en otro orden.
+    .map(([profileId, unsorted]) => [profileId, [...unsorted].sort((a, b) => a.id.localeCompare(b.id))] as const)
     .map(([profileId, members]) => {
       const largest = Math.max(...members.map((m) => nodeDiameter(m.importance)))
       const inner =
