@@ -56,7 +56,7 @@ def test_health_never_exposes_api_key(db_path) -> None:
         openai_compatible_api_key=secret,
         openai_compatible_base_url="https://example.invalid/v1",
     )
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
         response = client.get("/health")
     assert response.json()["provider"]["has_api_key"] is True
     assert secret not in response.text
@@ -78,7 +78,7 @@ def test_profiles_returns_seeded_profiles(client: TestClient) -> None:
 
 def test_seed_is_idempotent_across_restarts(settings: Settings) -> None:
     for _ in range(2):
-        with TestClient(create_app(settings)) as client:
+        with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
             profiles = client.get("/profiles").json()
         assert len(profiles) == len(SEED_PROFILES)
     assert profiles[0]["created_at"] == profiles[0]["updated_at"]
@@ -91,9 +91,9 @@ def test_openapi_publishes_full_contract(client: TestClient) -> None:
 
 
 def test_pending_endpoints_answer_501(client: TestClient) -> None:
-    # /memories/ingest, /approve y GET /memories ya están implementados (Sprint 1).
+    # /memories/ingest, /approve, /retrieve y GET /memories ya están implementados.
     retrieve = client.post("/memories/retrieve", json={"profile_id": "travel_agent", "query": "x"})
-    assert retrieve.status_code == 501
+    assert retrieve.status_code == 200
     assert client.get("/graph").status_code == 501
     assert client.post("/benchmarks/run").status_code == 501
     # El contrato ya valida la entrada aunque falte la lógica.

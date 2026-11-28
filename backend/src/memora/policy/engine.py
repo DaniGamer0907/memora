@@ -15,6 +15,22 @@ from memora.domain.models import ProfilePolicy
 # Categorias de salud: su sensibilidad efectiva minima es health_sensitive.
 _HEALTH_CATEGORIES = frozenset({"health", "allergy"})
 
+# Lista base inmutable: estas categorías siempre exigen consentimiento, se una a la del perfil.
+# Quitarlas de `sensitive_categories_require_consent` (PATCH /profiles) no las hace `allow`.
+BASE_SENSITIVE_CATEGORIES = frozenset({"health", "allergy", "disability", "financial_account"})
+
+
+def _requires_consent(policy: ProfilePolicy, category: str) -> bool:
+    return (
+        category in BASE_SENSITIVE_CATEGORIES
+        or category in policy.sensitive_categories_require_consent
+    )
+
+
+def is_sensitive(policy: ProfilePolicy, category: str, sensitivity: Sensitivity) -> bool:
+    """Sensible si la sensibilidad guardada no es normal o la política vigente lo exige hoy."""
+    return sensitivity != Sensitivity.NORMAL or _requires_consent(policy, category)
+
 
 @dataclass(frozen=True)
 class PolicyOutcome:
@@ -31,12 +47,16 @@ def _effective_sensitivity(
 ) -> Sensitivity:
     if category in _HEALTH_CATEGORIES:
         return Sensitivity.HEALTH_SENSITIVE
-    if sensitivity == Sensitivity.NORMAL and category in policy.sensitive_categories_require_consent:
+    if sensitivity == Sensitivity.NORMAL and _requires_consent(policy, category):
         return Sensitivity.SENSITIVE
     return sensitivity
 
 
 def _expires_at(policy: ProfilePolicy, category: str, now: datetime | None) -> str | None:
+    """Vigencia = `now` + TTL de la categoría. Se calcula solo al guardar o al aprobar: NO es
+    retroactiva. Bajar `retention_days` no cambia el `expires_at` de los recuerdos ya guardados
+    (decisión de producto; la retrieval los sigue aplicando tal cual). Para acotarlos, el usuario
+    puede acortar su vigencia con PATCH (lifecycle.update_memory)."""
     days = policy.retention_days.get(category)
     if days is None:
         return None
@@ -80,7 +100,7 @@ def _check_category(
             effective,
         )
     sensitive = (
-        effective != Sensitivity.NORMAL or category in policy.sensitive_categories_require_consent
+        effective != Sensitivity.NORMAL or _requires_consent(policy, category)
     )
     return effective, sensitive, None
 

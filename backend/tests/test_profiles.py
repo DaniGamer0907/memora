@@ -74,10 +74,10 @@ def test_nombre_vacio_422(client: TestClient) -> None:
 
 
 def test_persiste_tras_reinicio(settings: Settings) -> None:
-    with TestClient(create_app(settings)) as first:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as first:
         created = _create(first).json()
         first.patch(f"/profiles/{created['id']}", json={"description": "viajes"})
-    with TestClient(create_app(settings)) as second:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as second:
         listed = {p["id"]: p for p in second.get("/profiles").json()}
     assert listed[created["id"]]["description"] == "viajes"
     assert listed[created["id"]]["policy"]["deny_categories"] == ["health"]

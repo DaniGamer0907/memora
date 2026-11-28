@@ -1,15 +1,45 @@
-"""Ingesta: candidatos -> política -> nuevo/duplicado/conflicto -> versionar (P1).
+"""Ingesta: candidatos -> política -> nuevo/duplicado/actualización/pendiente -> versionar (P1).
 
 Privacidad: ni la conversación ni el contenido de datos sensibles/denegados se guardan en
 `memory_events`; los eventos llevan solo ids, categoría, decisión y recuentos.
+
+Comportamiento con recuerdos de la misma clave canónica en el perfil. A = activo, P = pendiente
+(como mucho uno de cada estado por clave: índice único). `allow` es la decisión ALLOW de la
+política; `require_*` son REQUIRE_APPROVAL y REQUIRE_CONSENT.
+
+| Existe        | Valor del candidato | Decisión   | Resultado                                                    |
+|---------------|---------------------|------------|--------------------------------------------------------------|
+| A             | igual a A           | cualquiera | duplicado: A no cambia                                       |
+| P             | igual a P           | cualquiera | duplicado: P sigue pendiente (requires_confirmation)         |
+| A y P         | igual a A           | cualquiera | duplicado de A; P intacto                                    |
+| A y P         | igual a P           | cualquiera | duplicado de P; A intacto                                    |
+| A             | distinto            | allow      | A se actualiza (versión con el valor anterior)               |
+| A             | distinto            | require_*  | nuevo P que convive con A hasta aprobarse                    |
+| P             | distinto            | allow      | P se actualiza con el valor nuevo y SIGUE pendiente          |
+| P             | distinto            | require_*  | P se actualiza con el valor nuevo y sigue pendiente          |
+| A y P         | distinto de ambos   | allow      | A se actualiza; P intacto                                    |
+| A y P         | distinto de ambos   | require_*  | P se actualiza; A intacto                                    |
+| ninguno       | -                   | allow      | nuevo activo                                                 |
+| ninguno       | -                   | require_*  | nuevo pendiente                                              |
+| cualquiera    | -                   | deny       | no se guarda (solo categoría, decisión y motivo)             |
+
+Reglas que cruzan la tabla:
+- Un pendiente solo pasa a activo mediante `approve`. Si la política ahora permite el candidato
+  (allow) y cae en un pendiente, el candidato se devuelve como `require_approval`.
+- La sensibilidad nunca baja: un pendiente guarda el máximo entre la suya y la del candidato.
+  Su `consent_status` es `pending` mientras esa sensibilidad no sea normal, y `not_required` si no.
+- Un activo no cambia de sensibilidad ni de consentimiento al ingerir (solo valor, contenido,
+  importancia, confianza y vigencia).
 """
 
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import replace
 from typing import Any
 
-from memora.domain.enums import MemoryStatus, PolicyDecision
+from memora.db.connection import begin_write
+from memora.domain.enums import ConsentStatus, MemoryStatus, PolicyDecision, Sensitivity
 from memora.domain.models import IngestResponse, Memory, MemoryCandidate
 from memora.extraction.base import ExtractedCandidate, Extractor
 from memora.policy.engine import PolicyOutcome, can_activate, evaluate_candidate
@@ -17,6 +47,15 @@ from memora.repositories import events as events_repo
 from memora.repositories import memories as memories_repo
 from memora.repositories import profiles as profiles_repo
 from memora.repositories import versions as versions_repo
+
+# Mismo texto que quedó en las versiones antiguas: connection._migrate_version_origin lo reconoce.
+SUBSTITUTION_REASON = "Sustituye al recuerdo activo anterior al aprobarse"
+
+_SENSITIVITY_RANK = {
+    Sensitivity.NORMAL: 0,
+    Sensitivity.SENSITIVE: 1,
+    Sensitivity.HEALTH_SENSITIVE: 2,
+}
 
 
 class ProfileNotFound(LookupError):
@@ -43,6 +82,16 @@ class ApprovalRefused(Exception):
 def _candidate_model(
     cand: ExtractedCandidate, outcome: PolicyOutcome, memory_id: str | None
 ) -> MemoryCandidate:
+    if outcome.decision == PolicyDecision.DENY:
+        # Privacidad: de lo denegado solo se devuelve categoría, decisión y motivo.
+        return MemoryCandidate(
+            category=cand.category,
+            importance=cand.importance,
+            confidence=cand.confidence,
+            sensitivity=outcome.sensitivity,
+            policy_decision=outcome.decision,
+            reason=outcome.reason,
+        )
     return MemoryCandidate(
         canonical_key=cand.canonical_key,
         content=cand.content,
@@ -60,6 +109,22 @@ def _candidate_model(
     )
 
 
+def _held_for_approval(cand: ExtractedCandidate, outcome: PolicyOutcome) -> PolicyOutcome:
+    """Candidato que la política permite pero que queda pendiente: se reporta como aprobación."""
+    return replace(
+        outcome,
+        decision=PolicyDecision.REQUIRE_APPROVAL,
+        reason=(
+            f"La categoria '{cand.category}' esta permitida, pero el recuerdo pendiente solo se "
+            "activa con aprobacion explicita."
+        ),
+    )
+
+
+def _max_sensitivity(stored: Sensitivity, incoming: Sensitivity) -> Sensitivity:
+    return stored if _SENSITIVITY_RANK[stored] >= _SENSITIVITY_RANK[incoming] else incoming
+
+
 def _refresh_metadata(conn: sqlite3.Connection, existing: Memory, cand: ExtractedCandidate) -> None:
     """Duplicado: solo sube importancia/confianza si el candidato las trae mayores."""
     fields: dict[str, Any] = {}
@@ -71,6 +136,66 @@ def _refresh_metadata(conn: sqlite3.Connection, existing: Memory, cand: Extracte
         memories_repo.update_memory_fields(conn, existing.id, **fields)
 
 
+def _vigente(
+    conn: sqlite3.Connection, profile_id: str, canonical_key: str | None, status: MemoryStatus
+) -> Memory | None:
+    if not canonical_key:
+        return None
+    return memories_repo.find_by_canonical_key(
+        conn, profile_id=profile_id, canonical_key=canonical_key, statuses=(status,)
+    )
+
+
+def _update_pending(
+    conn: sqlite3.Connection, pending: Memory, cand: ExtractedCandidate, outcome: PolicyOutcome
+) -> None:
+    """Actualiza el valor de un pendiente. Nunca lo activa ni le rebaja la sensibilidad."""
+    sensitivity = _max_sensitivity(pending.sensitivity, outcome.sensitivity)
+    consent = (
+        ConsentStatus.PENDING if sensitivity != Sensitivity.NORMAL else ConsentStatus.NOT_REQUIRED
+    )
+    memories_repo.update_memory_fields(
+        conn,
+        pending.id,
+        value=cand.value,
+        content=cand.content,
+        importance=cand.importance,
+        confidence=cand.confidence,
+        expires_at=outcome.expires_at,
+        sensitivity=sensitivity,
+        consent_status=consent,
+    )
+
+
+def _supersede_active(conn: sqlite3.Connection, memory: Memory) -> None:
+    """Al aprobar `memory`, el activo de su clave pasa a `superseded` (nunca dos activos).
+
+    El valor anterior se registra en el historial de `memory` como copia atada al activo
+    sustituido (`source_memory_id`): si ese activo se borra, la copia desaparece con él, y si se
+    borra `memory`, su historial entero desaparece en cascada. El historial de `memory` sigue
+    mostrando de dónde viene el cambio mientras el sustituido exista.
+    """
+    if not memory.canonical_key:
+        return
+    previous = memories_repo.find_by_canonical_key(
+        conn,
+        profile_id=memory.profile_id,
+        canonical_key=memory.canonical_key,
+        statuses=(MemoryStatus.ACTIVE,),
+    )
+    if previous is not None and previous.id != memory.id:
+        versions_repo.add_version(
+            conn,
+            memory_id=memory.id,
+            previous_value=previous.value,
+            new_value=memory.value,
+            change_reason=SUBSTITUTION_REASON,
+            source=memory.source,
+            source_memory_id=previous.id,
+        )
+        memories_repo.set_status(conn, previous.id, MemoryStatus.SUPERSEDED)
+
+
 def ingest(
     conn: sqlite3.Connection,
     *,
@@ -80,6 +205,8 @@ def ingest(
     require_approval: bool,
     extractor: Extractor,
 ) -> IngestResponse:
+    """Procesa un texto. Ver la tabla del módulo para el resultado según lo que ya exista."""
+    begin_write(conn)  # leer-y-luego-escribir sin carreras entre ingestas concurrentes
     profile = profiles_repo.get_profile(conn, profile_id)
     if profile is None:
         raise ProfileNotFound(profile_id)
@@ -110,62 +237,62 @@ def ingest(
             continue
 
         activate = outcome.decision == PolicyDecision.ALLOW
+        reported = outcome
         details = {"category": cand.category, "decision": outcome.decision.value}
-        existing = (
-            memories_repo.find_by_canonical_key(
-                conn, profile_id=profile_id, canonical_key=cand.canonical_key
-            )
-            if cand.canonical_key
-            else None
-        )
+        active = _vigente(conn, profile_id, cand.canonical_key, MemoryStatus.ACTIVE)
+        pending = _vigente(conn, profile_id, cand.canonical_key, MemoryStatus.PENDING)
 
-        if (
-            existing is not None
-            and existing.value == cand.value
-            and (existing.status == MemoryStatus.ACTIVE or not activate)
-        ):
-            # Mismo valor ya vigente (o ya pendiente): no se duplica.
-            _refresh_metadata(conn, existing, cand)
-            memory_id = existing.id
+        if active is not None and active.value == cand.value:
+            _refresh_metadata(conn, active, cand)
+            memory_id = active.id
             counts["duplicate"] += 1
-            if existing.status == MemoryStatus.PENDING:
-                pending_ids.append(existing.id)
-        elif existing is not None and (existing.status == MemoryStatus.PENDING or activate):
-            # Valor distinto sobre un recuerdo vigente: se actualiza el mismo registro.
-            fields: dict[str, Any] = {
-                "value": cand.value,
-                "content": cand.content,
-                "importance": cand.importance,
-                "confidence": cand.confidence,
-                "expires_at": outcome.expires_at,
-            }
-            if existing.status == MemoryStatus.ACTIVE:
-                versions_repo.add_version(
-                    conn,
-                    memory_id=existing.id,
-                    previous_value=existing.value,
-                    new_value=cand.value,
-                    change_reason="Valor actualizado desde la ingesta",
-                    source=source,
-                )
-            else:  # pendiente: puede activarse ahora (allow) o seguir pendiente
-                fields["status"] = MemoryStatus.ACTIVE if activate else MemoryStatus.PENDING
-                fields["consent_status"] = outcome.consent_status
-            memories_repo.update_memory_fields(conn, existing.id, **fields)
-            memory_id = existing.id
+        elif pending is not None and pending.value == cand.value:
+            _refresh_metadata(conn, pending, cand)
+            memory_id = pending.id
+            counts["duplicate"] += 1
+            pending_ids.append(pending.id)
             if activate:
-                counts["updated"] += 1
-                stored_ids.append(existing.id)
-                event_type = "memory_updated"
-            else:
-                counts["pending"] += 1
-                pending_ids.append(existing.id)
-                event_type = "memory_pending"
+                reported = _held_for_approval(cand, outcome)
+        elif activate and active is not None:
+            versions_repo.add_version(
+                conn,
+                memory_id=active.id,
+                previous_value=active.value,
+                new_value=cand.value,
+                change_reason="Valor actualizado desde la ingesta",
+                source=source,
+            )
+            memories_repo.update_memory_fields(
+                conn,
+                active.id,
+                value=cand.value,
+                content=cand.content,
+                importance=cand.importance,
+                confidence=cand.confidence,
+                expires_at=outcome.expires_at,
+            )
+            memory_id = active.id
+            counts["updated"] += 1
+            stored_ids.append(active.id)
             events_repo.log_event(
                 conn,
-                event_type=event_type,
+                event_type="memory_updated",
                 profile_id=profile_id,
-                memory_ids=[existing.id],
+                memory_ids=[active.id],
+                details=details,
+            )
+        elif pending is not None:
+            _update_pending(conn, pending, cand, outcome)
+            memory_id = pending.id
+            counts["pending"] += 1
+            pending_ids.append(pending.id)
+            if activate:
+                reported = _held_for_approval(cand, outcome)
+            events_repo.log_event(
+                conn,
+                event_type="memory_pending",
+                profile_id=profile_id,
+                memory_ids=[pending.id],
                 details=details,
             )
         else:
@@ -206,7 +333,7 @@ def ingest(
                 memory_ids=[created.id],
                 details=details,
             )
-        candidates.append(_candidate_model(cand, outcome, memory_id))
+        candidates.append(_candidate_model(cand, reported, memory_id))
 
     events_repo.log_event(
         conn,
@@ -224,7 +351,11 @@ def ingest(
 
 
 def approve(conn: sqlite3.Connection, memory_id: str, *, grant_consent: bool) -> Memory:
-    """Activa un recuerdo pendiente si la política lo permite (sensibles: exige consentimiento)."""
+    """Activa un recuerdo pendiente si la política lo permite (sensibles: exige consentimiento).
+
+    Es la ÚNICA vía que convierte un pendiente en activo. Sustituye al activo de su clave.
+    """
+    begin_write(conn)
     memory = memories_repo.get_memory(conn, memory_id)
     if memory is None:
         raise MemoryNotFound(memory_id)
@@ -244,30 +375,17 @@ def approve(conn: sqlite3.Connection, memory_id: str, *, grant_consent: bool) ->
     if outcome.decision != PolicyDecision.ALLOW:
         raise ApprovalRefused(outcome.decision, outcome.reason)
 
-    # Nunca dos valores activos para la misma clave: el activo anterior queda sustituido
-    # y su valor se conserva como versión del recuerdo aprobado.
-    if memory.canonical_key:
-        previous = memories_repo.find_by_canonical_key(
-            conn,
-            profile_id=memory.profile_id,
-            canonical_key=memory.canonical_key,
-            statuses=(MemoryStatus.ACTIVE,),
-        )
-        if previous is not None and previous.id != memory.id:
-            versions_repo.add_version(
-                conn,
-                memory_id=memory.id,
-                previous_value=previous.value,
-                new_value=memory.value,
-                change_reason="Sustituye al recuerdo activo anterior al aprobarse",
-                source=memory.source,
-            )
-            memories_repo.set_status(conn, previous.id, MemoryStatus.SUPERSEDED)
+    _supersede_active(conn, memory)
 
+    # Activación condicional: si otra petición ya la aprobó, no se duplica el evento.
+    cursor = conn.execute(
+        "UPDATE memories SET status = 'active' WHERE id = ? AND status = 'pending'", (memory.id,)
+    )
+    if cursor.rowcount != 1:
+        raise NotPending(MemoryStatus.ACTIVE.value)
     approved = memories_repo.update_memory_fields(
         conn,
         memory.id,
-        status=MemoryStatus.ACTIVE,
         consent_status=outcome.consent_status,
         expires_at=outcome.expires_at,
     )

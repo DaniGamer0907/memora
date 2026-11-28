@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
 
 from memora.config import Settings
@@ -71,17 +70,75 @@ def test_budget_change_keeps_single_active_and_version(client: TestClient, conn)
 
 
 def test_data_persists_after_reopening_app(settings: Settings):
-    with TestClient(create_app(settings)) as first:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as first:
         _ingest(first, "travel_agent")
-    with TestClient(create_app(settings)) as second:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as second:
         assert _categories(second, "travel_agent") == {"destination", "travel_budget"}
 
 
-@pytest.mark.skip(reason="Sprint 2")
-def test_retrieval_explains_and_respects_profile():
-    ...
+def _ask(client: TestClient, profile_id: str, query: str) -> dict:
+    resp = client.post("/memories/retrieve", json={"profile_id": profile_id, "query": query})
+    assert resp.status_code == 200, resp.text
+    return resp.json()
 
 
-@pytest.mark.skip(reason="Sprint 2")
-def test_archive_removes_memory_from_retrieval():
-    ...
+def _retrieved(client: TestClient, profile_id: str, query: str) -> set[str]:
+    return {r["memory"]["category"] for r in _ask(client, profile_id, query)["memories"]}
+
+
+def _full_demo(client: TestClient) -> str:
+    """Ingesta el mensaje de la demo en los 4 perfiles; devuelve el id de la alergia pendiente."""
+    for profile in ("travel_agent", "tutor_agent", "shopping_agent"):
+        _ingest(client, profile)
+    return _ingest(client, "health_context_demo")["requires_confirmation"][0]
+
+
+def _assert_demo_retrieval(client: TestClient) -> None:
+    query = "Medellín presupuesto de viaje carrera Ingeniería alergia penicilina"
+    travel = _retrieved(client, "travel_agent", query)
+    assert travel == {"destination", "travel_budget"}  # ni carrera ni alergia
+    assert _retrieved(client, "tutor_agent", query) == {"academic_program"}
+    assert _retrieved(client, "shopping_agent", query) == set()  # nada fuera de su política
+    for result in _ask(client, "travel_agent", query)["memories"]:
+        assert result["reason"]  # recuperación con explicación
+
+
+def test_retrieval_explains_and_respects_profile(client: TestClient):
+    mem_id = _full_demo(client)
+    _assert_demo_retrieval(client)
+    # La alergia solo se recupera tras aprobar con consentimiento.
+    query = "alergia penicilina"
+    assert _retrieved(client, "health_context_demo", query) == set()
+    assert client.post(f"/memories/{mem_id}/approve", json={"grant_consent": True}).status_code == 200
+    assert _retrieved(client, "health_context_demo", query) == {"allergy"}
+    assert "allergy" not in _retrieved(client, "travel_agent", query)
+    # Tras el cambio de presupuesto se recupera el valor nuevo (y solo ese).
+    _ingest(client, "travel_agent", "ahora mi presupuesto de viaje es 3.000.000 COP")
+    budgets = [
+        r["memory"]
+        for r in _ask(client, "travel_agent", "presupuesto de viaje")["memories"]
+        if r["memory"]["category"] == "travel_budget"
+    ]
+    assert [b["value"] for b in budgets] == ["3000000 COP"]
+    # Una consulta libre nueva con perfil elegido funciona.
+    assert "destination" in _retrieved(client, "travel_agent", "¿dónde vivo? Medellín")
+
+
+def test_archive_removes_memory_from_retrieval(client: TestClient):
+    _ingest(client, "travel_agent")
+    found = _ask(client, "travel_agent", "presupuesto de viaje")["memories"]
+    budget = next(r["memory"] for r in found if r["memory"]["category"] == "travel_budget")
+    assert client.post(f"/memories/{budget['id']}/archive", json={"reason": "demo"}).status_code == 200
+    assert "travel_budget" not in _retrieved(client, "travel_agent", "presupuesto de viaje")
+    assert _memories(client, "travel_agent", "archived")[0]["id"] == budget["id"]
+
+
+def test_demo_retrieval_survives_reopening_app(settings: Settings):
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as first:
+        mem_id = _full_demo(first)
+        assert first.post(
+            f"/memories/{mem_id}/approve", json={"grant_consent": True}
+        ).status_code == 200
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as second:
+        _assert_demo_retrieval(second)
+        assert _retrieved(second, "health_context_demo", "alergia penicilina") == {"allergy"}

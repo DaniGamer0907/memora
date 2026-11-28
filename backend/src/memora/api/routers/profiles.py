@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import re
+import sqlite3
 import unicodedata
 
 from fastapi import APIRouter, HTTPException, status
 
 from memora.api.deps import DbDep
+from memora.db.connection import begin_write
 from memora.domain.ids import new_id
 from memora.domain.models import AgentProfile, ProfileCreate, ProfilePolicy, ProfileUpdate
 from memora.repositories import events as events_repo
@@ -42,17 +44,22 @@ def list_profiles(conn: DbDep) -> list[AgentProfile]:
 def create_profile(body: ProfileCreate, conn: DbDep) -> AgentProfile:
     _validate_policy(body.policy)
     profile_id = _slugify(body.name) or new_id("profile")
-    if profiles_repo.get_profile(conn, profile_id) is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=f"Ya existe el perfil '{profile_id}'"
-        )
-    profile = profiles_repo.create_profile(
-        conn,
-        profile_id=profile_id,
-        name=body.name,
-        description=body.description,
-        policy=body.policy,
+    conflict = HTTPException(
+        status_code=status.HTTP_409_CONFLICT, detail=f"Ya existe el perfil '{profile_id}'"
     )
+    begin_write(conn)  # comprobar y crear sin que otra petición se cuele entre medias
+    if profiles_repo.get_profile(conn, profile_id) is not None:
+        raise conflict
+    try:
+        profile = profiles_repo.create_profile(
+            conn,
+            profile_id=profile_id,
+            name=body.name,
+            description=body.description,
+            policy=body.policy,
+        )
+    except sqlite3.IntegrityError:  # red de seguridad: el ID ya existe
+        raise conflict from None
     events_repo.log_event(conn, event_type="profile_created", profile_id=profile.id)
     return profile
 

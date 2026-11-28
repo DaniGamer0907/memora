@@ -70,7 +70,7 @@ def test_find_by_canonical_key_ignora_archivados_y_eliminados(pconn: sqlite3.Con
 
 def test_list_memories_filtros_y_paginacion(pconn: sqlite3.Connection) -> None:
     for i in range(3):
-        _mem(pconn, content=f"destino {i}")
+        _mem(pconn, content=f"destino {i}", canonical_key=f"travel.destination.{i}")
     _mem(pconn, category="budget", kind="episodic", status="pending")
     _mem(pconn, profile_id="other")
     items, total = memories.list_memories(pconn, profile_id="travel_agent")

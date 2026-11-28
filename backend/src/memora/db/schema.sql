@@ -44,7 +44,10 @@ CREATE TABLE IF NOT EXISTS memory_versions (
     new_value_json      TEXT,
     change_reason       TEXT,
     source              TEXT,
-    created_at          TEXT NOT NULL
+    created_at          TEXT NOT NULL,
+    -- Si previous_value copia el valor de OTRO recuerdo (sustitución al aprobar), ese recuerdo:
+    -- al borrarlo, la copia desaparece con él. Lo crea connection._migrate_version_origin.
+    source_memory_id    TEXT REFERENCES memories(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS memory_relations (

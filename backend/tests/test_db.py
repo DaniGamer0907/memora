@@ -26,7 +26,7 @@ def test_init_db_creates_schema(conn: sqlite3.Connection) -> None:
     names = _table_names(conn)
     assert TABLES <= names
     assert {"memories_fts", "memories_fts_ai", "memories_fts_au", "memories_fts_ad"} <= names
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
 
 
 def test_init_db_is_idempotent_and_keeps_data(db_path: Path) -> None:
