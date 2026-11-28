@@ -11,7 +11,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4  # v4 (Sprint 3): trigger de orden canónico en memory_relations (sin migración de datos)
 _FTS_MARKER = "-- @@FTS5@@"
 # Texto con el que la versión 1/2 registraba la sustitución al aprobar (ver ingestion.service).
 _LEGACY_SUBSTITUTION_REASON = "Sustituye al recuerdo activo anterior al aprobarse"

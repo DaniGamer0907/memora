@@ -83,6 +83,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_relations_unique
     ON memory_relations(source_memory_id, target_memory_id, relation_type);
 CREATE INDEX IF NOT EXISTS idx_relations_target ON memory_relations(target_memory_id);
 
+-- Las relaciones simétricas (related_to, co_used_with) se guardan una sola vez, con el id menor
+-- como origen (repositories.relations.canonical_pair). El trigger lo impone también en inserciones
+-- directas, para que (A, B) y (B, A) no puedan coexistir.
+CREATE TRIGGER IF NOT EXISTS memory_relations_canonical_ai BEFORE INSERT ON memory_relations
+WHEN new.relation_type IN ('related_to', 'co_used_with') AND new.source_memory_id > new.target_memory_id
+BEGIN
+    SELECT RAISE(ABORT, 'relación simétrica con origen no canónico');
+END;
+
 CREATE INDEX IF NOT EXISTS idx_events_profile ON memory_events(profile_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_events_type    ON memory_events(event_type, created_at);
 
