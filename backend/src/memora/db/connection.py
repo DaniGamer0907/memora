@@ -83,7 +83,16 @@ def init_db(db_path: Path | str) -> bool:
         if has_fts:
             conn.executescript(fts_sql)
             # Sobrescribe los términos borrados del índice en disco (no solo las páginas SQLite).
-            conn.execute("INSERT INTO memories_fts(memories_fts, rank) VALUES ('secure-delete', 1)")
+            # 'secure-delete' requiere SQLite >= 3.44; en versiones anteriores se omite.
+            try:
+                conn.execute(
+                    "INSERT INTO memories_fts(memories_fts, rank) VALUES ('secure-delete', 1)"
+                )
+            except sqlite3.OperationalError:
+                logger.warning(
+                    "SQLite %s sin 'secure-delete' en FTS5: el indice no sobrescribe terminos borrados",
+                    sqlite3.sqlite_version,
+                )
         else:
             logger.warning("SQLite sin FTS5: la búsqueda léxica quedará degradada")
         _migrate_unique_vigente(conn)
