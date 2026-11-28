@@ -13,3 +13,4 @@ build/
 *.sqlite3
 .DS_Store
 src-tauri/target/
+*.md
