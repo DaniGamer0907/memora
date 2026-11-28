@@ -1,0 +1,391 @@
+{
+  "run_id": "bench_9e2a133b55b840c285cfcb53900ea3c3",
+  "created_at": "2026-11-28T19:21:08.111Z",
+  "command": "python -m memora.benchmark --top-k 5 --strategies A,B,C",
+  "dataset": {
+    "name": "memora_demo_synthetic_v1",
+    "file": "examples/demo_dataset.json",
+    "sha256": "494d0eeaef8531da287c20f3cf2eeb4535bd7eb65b3fe3efb64286db587f26f4",
+    "candidate_memories": 4,
+    "queries": 4,
+    "queries_with_ground_truth": 3,
+    "update_scenarios": 2,
+    "ingest_message": "Me mudé a Medellín, mi presupuesto de viaje es 2.000.000 COP, estudio Ingeniería de Sistemas y tengo alergia a la penicilina."
+  },
+  "provider": {
+    "label": "deterministic (test)",
+    "extractor": "deterministic",
+    "is_test_extractor": true,
+    "llm": null
+  },
+  "hardware": {
+    "cpu": "AMD Ryzen 7 7730U with Radeon Graphics",
+    "cpu_logical_cores": 16,
+    "ram_gb": 37.8,
+    "os": "Windows 11 (10.0.26300)",
+    "machine": "AMD64",
+    "python": "3.13.7"
+  },
+  "top_k": 5,
+  "method": {
+    "precision_at_k_denominator": "k",
+    "precision_recall_scope": "consultas con ground truth no vacío",
+    "warmup_rounds": 3,
+    "warmup_queries": {
+      "travel_agent": [
+        "Quiero planear un viaje a Medellín",
+        "Cuánto presupuesto tengo para un viaje"
+      ],
+      "tutor_agent": [
+        "Quiero organizar mi aprendizaje de la carrera"
+      ],
+      "shopping_agent": [
+        "Busco un producto con mi presupuesto de compras"
+      ],
+      "health_context_demo": [
+        "¿Qué datos de salud tengo registrados?"
+      ]
+    },
+    "latency_repeats": 5,
+    "effects": "record_effects=False en A, B y C"
+  },
+  "graph": {
+    "profiles_store": {
+      "co_used_with": 1,
+      "related_to": 1
+    },
+    "profiles_store_after_updates": {
+      "co_used_with": 1,
+      "related_to": 1
+    }
+  },
+  "results": [
+    {
+      "strategy": "A",
+      "description": "Memoria genérica compartida, sin filtros de perfil ni grafo",
+      "precision_at_k": 0.20000000000000004,
+      "recall_at_k": 0.8333333333333334,
+      "irrelevant_rate": 0.25,
+      "update_accuracy": 1.0,
+      "persistence": 1.0,
+      "latency_ms_avg": 0.3287899919087067,
+      "latency_ms_median": 0.2572000084910542,
+      "latency_ms_p95": 0.29259995790198445,
+      "latency_samples": 20,
+      "queries": 4,
+      "queries_with_ground_truth": 3,
+      "update_scenarios": 2,
+      "update_scenarios_ok": 2,
+      "persistence_accepted": 5,
+      "persistence_surviving": 5,
+      "per_query": [
+        {
+          "id": "Q1",
+          "profile_id": "generic_shared",
+          "retrieved": [
+            "demo_travel_budget"
+          ],
+          "relevant": [
+            "demo_city",
+            "demo_travel_budget"
+          ],
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.5,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 1.716
+        },
+        {
+          "id": "Q2",
+          "profile_id": "generic_shared",
+          "retrieved": [
+            "demo_travel_budget"
+          ],
+          "relevant": [],
+          "precision_at_k": 0.0,
+          "recall_at_k": null,
+          "irrelevant_retrieved": 1,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.293
+        },
+        {
+          "id": "Q3",
+          "profile_id": "generic_shared",
+          "retrieved": [
+            "demo_academic_program"
+          ],
+          "relevant": [
+            "demo_academic_program"
+          ],
+          "precision_at_k": 0.2,
+          "recall_at_k": 1.0,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.257
+        },
+        {
+          "id": "Q4",
+          "profile_id": "generic_shared",
+          "retrieved": [
+            "demo_allergy"
+          ],
+          "relevant": [
+            "demo_allergy"
+          ],
+          "precision_at_k": 0.2,
+          "recall_at_k": 1.0,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.285
+        }
+      ],
+      "per_update": [
+        {
+          "profile_id": "generic_shared",
+          "canonical_key": "user.travel_budget",
+          "expected_current_value": "1500000 COP",
+          "expected_previous_value": "2000000 COP",
+          "current_returned": true,
+          "previous_returned": false,
+          "previous_in_history": true,
+          "ok": true
+        },
+        {
+          "profile_id": "generic_shared",
+          "canonical_key": "user.current_semester",
+          "expected_current_value": "6",
+          "expected_previous_value": null,
+          "current_returned": true,
+          "previous_returned": false,
+          "previous_in_history": true,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "strategy": "B",
+      "description": "Por perfil (políticas y aislamiento), sin grafo",
+      "precision_at_k": 0.26666666666666666,
+      "recall_at_k": 1.0,
+      "irrelevant_rate": 0.0,
+      "update_accuracy": 1.0,
+      "persistence": 1.0,
+      "latency_ms_avg": 0.21389000467024744,
+      "latency_ms_median": 0.20885001868009567,
+      "latency_ms_p95": 0.28360000578686595,
+      "latency_samples": 20,
+      "queries": 4,
+      "queries_with_ground_truth": 3,
+      "update_scenarios": 2,
+      "update_scenarios_ok": 2,
+      "persistence_accepted": 5,
+      "persistence_surviving": 5,
+      "per_query": [
+        {
+          "id": "Q1",
+          "profile_id": "travel_agent",
+          "retrieved": [
+            "demo_travel_budget",
+            "demo_city"
+          ],
+          "relevant": [
+            "demo_city",
+            "demo_travel_budget"
+          ],
+          "precision_at_k": 0.4,
+          "recall_at_k": 1.0,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.542
+        },
+        {
+          "id": "Q2",
+          "profile_id": "shopping_agent",
+          "retrieved": [],
+          "relevant": [],
+          "precision_at_k": 0.0,
+          "recall_at_k": null,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.113
+        },
+        {
+          "id": "Q3",
+          "profile_id": "tutor_agent",
+          "retrieved": [
+            "demo_academic_program"
+          ],
+          "relevant": [
+            "demo_academic_program"
+          ],
+          "precision_at_k": 0.2,
+          "recall_at_k": 1.0,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.204
+        },
+        {
+          "id": "Q4",
+          "profile_id": "health_context_demo",
+          "retrieved": [
+            "demo_allergy"
+          ],
+          "relevant": [
+            "demo_allergy"
+          ],
+          "precision_at_k": 0.2,
+          "recall_at_k": 1.0,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.221
+        }
+      ],
+      "per_update": [
+        {
+          "profile_id": "travel_agent",
+          "canonical_key": "user.travel_budget",
+          "expected_current_value": "1500000 COP",
+          "expected_previous_value": "2000000 COP",
+          "current_returned": true,
+          "previous_returned": false,
+          "previous_in_history": true,
+          "ok": true
+        },
+        {
+          "profile_id": "tutor_agent",
+          "canonical_key": "user.current_semester",
+          "expected_current_value": "6",
+          "expected_previous_value": null,
+          "current_returned": true,
+          "previous_returned": false,
+          "previous_in_history": true,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "strategy": "C",
+      "description": "MEMORA completa: perfil + grafo (activación de vecinos)",
+      "precision_at_k": 0.26666666666666666,
+      "recall_at_k": 1.0,
+      "irrelevant_rate": 0.0,
+      "update_accuracy": 1.0,
+      "persistence": 1.0,
+      "latency_ms_avg": 0.23427499982062727,
+      "latency_ms_median": 0.23720000172033906,
+      "latency_ms_p95": 0.3396000247448683,
+      "latency_samples": 20,
+      "queries": 4,
+      "queries_with_ground_truth": 3,
+      "update_scenarios": 2,
+      "update_scenarios_ok": 2,
+      "persistence_accepted": 5,
+      "persistence_surviving": 5,
+      "per_query": [
+        {
+          "id": "Q1",
+          "profile_id": "travel_agent",
+          "retrieved": [
+            "demo_travel_budget",
+            "demo_city"
+          ],
+          "relevant": [
+            "demo_city",
+            "demo_travel_budget"
+          ],
+          "precision_at_k": 0.4,
+          "recall_at_k": 1.0,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.403
+        },
+        {
+          "id": "Q2",
+          "profile_id": "shopping_agent",
+          "retrieved": [],
+          "relevant": [],
+          "precision_at_k": 0.0,
+          "recall_at_k": null,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.109
+        },
+        {
+          "id": "Q3",
+          "profile_id": "tutor_agent",
+          "retrieved": [
+            "demo_academic_program"
+          ],
+          "relevant": [
+            "demo_academic_program"
+          ],
+          "precision_at_k": 0.2,
+          "recall_at_k": 1.0,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.266
+        },
+        {
+          "id": "Q4",
+          "profile_id": "health_context_demo",
+          "retrieved": [
+            "demo_allergy"
+          ],
+          "relevant": [
+            "demo_allergy"
+          ],
+          "precision_at_k": 0.2,
+          "recall_at_k": 1.0,
+          "irrelevant_retrieved": 0,
+          "forbidden_retrieved": [],
+          "blocked_count": 0,
+          "latency_ms": 0.291
+        }
+      ],
+      "per_update": [
+        {
+          "profile_id": "travel_agent",
+          "canonical_key": "user.travel_budget",
+          "expected_current_value": "1500000 COP",
+          "expected_previous_value": "2000000 COP",
+          "current_returned": true,
+          "previous_returned": false,
+          "previous_in_history": true,
+          "ok": true
+        },
+        {
+          "profile_id": "tutor_agent",
+          "canonical_key": "user.current_semester",
+          "expected_current_value": "6",
+          "expected_previous_value": null,
+          "current_returned": true,
+          "previous_returned": false,
+          "previous_in_history": true,
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Dataset sintético de un único mensaje: 4 recuerdos candidatos, 4 consultas (3 con ground truth) y 2 escenarios de actualización. Con tan pocos casos cada diferencia de una consulta mueve la métrica varios puntos; no son estimaciones estadísticamente sólidas.",
+    "Q2 no tiene relevantes en el ground truth: no entra en Precision@K ni Recall@K (indefinidos); sí en Irrelevant Memory Rate, como control negativo.",
+    "Extractor determinista por reglas (proveedor de test). No mide la extracción con LLM ni comportamiento de un modelo real.",
+    "El grafo se calienta con WARMUP_QUERIES (uso previo escrito para el benchmark, no del dataset). Si cambian esas consultas, cambian las aristas co_used_with y las cifras de C.",
+    "Update accuracy usa como consulta el propio texto del mensaje de actualización: el dataset no define otra consulta para estos escenarios.",
+    "Latencia in-process en un único equipo, sin concurrencia ni red; no incluye el coste de HTTP.",
+    "Persistencia: reapertura de la BD en un proceso Python nuevo; no se reinicia el servidor completo ni se mide la recuperación tras un reinicio de la app de escritorio.",
+    "No se miden tokens enviados al LLM (no hay LLM en esta ejecución)."
+  ],
+  "output_files": []
+}

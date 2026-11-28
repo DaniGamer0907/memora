@@ -1,0 +1,14 @@
+# Dependencias de ejecución del backend para el despliegue (p. ej. Render).
+# Fuente: `dependencies` de pyproject.toml, fijadas a las versiones con las que pasó
+# la suite de tests (pytest: 277 passed) el 2026-11-28.
+# Instalar desde la carpeta backend/:  pip install -r requirements.txt
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+httpx==0.29.0
+
+# El propio paquete `memora` (estructura src/): sin esta línea `python -m memora`
+# no encuentra el módulo. Va en modo editable (-e) para que el paquete siga enlazado
+# al repo y el seed encuentre examples/agent_profiles.json.
+-e .

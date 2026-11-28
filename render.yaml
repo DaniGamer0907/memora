@@ -1,0 +1,45 @@
+# Blueprint de Render (New > Blueprint). Dos servicios en plan gratuito:
+#   memora-api      backend FastAPI (web service Python), sin Ollama: extractor determinista.
+#   memora-desktop  front React/Vite (static site). Enruta /profiles, /memories, /graph... en el cliente.
+# Las URL publicas dependen del nombre que Render asigne. Si Render usa otro sufijo (p. ej. -xxxx
+# cuando el nombre ya esta cogido), ajusta VITE_API_BASE_URL y MEMORA_CORS_ORIGINS en el panel.
+# Ver README.md, seccion "Despliegue en Render".
+services:
+  - type: web
+    name: memora-api
+    runtime: python
+    plan: free
+    # Desde la raiz del repo (no rootDir): el seed lee examples/agent_profiles.json.
+    # -e: el paquete se queda enlazado al codigo del repo, asi REPO_ROOT apunta a examples/.
+    buildCommand: cd backend && pip install -r requirements.txt
+    startCommand: python -m memora
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: MEMORA_DEPLOY_MODE
+        value: hosted
+      - key: MEMORA_HOST
+        value: 0.0.0.0
+      - key: MEMORA_PROVIDER
+        value: deterministic
+      # Ajustar tras el primer despliegue si el front no es https://memora-desktop.onrender.com
+      - key: MEMORA_CORS_ORIGINS
+        value: https://memora-desktop.onrender.com
+
+  - type: web
+    name: memora-desktop
+    runtime: static
+    rootDir: desktop
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.1
+      # Ajustar tras el primer despliegue si la API no es https://memora-api.onrender.com
+      # (se compila en el bundle: hay que redeployar el front tras cambiarla).
+      - key: VITE_API_BASE_URL
+        value: https://memora-api.onrender.com

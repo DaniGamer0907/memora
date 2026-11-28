@@ -1,0 +1,4 @@
+strategy,description,precision_at_k,recall_at_k,irrelevant_rate,update_accuracy,persistence,latency_ms_avg,latency_ms_median,latency_ms_p95,queries,queries_with_ground_truth,update_scenarios_ok,update_scenarios,persistence_surviving,persistence_accepted
+A,"Memoria genérica compartida, sin filtros de perfil ni grafo",0.20000000000000004,0.8333333333333334,0.25,1.0,1.0,0.436619995161891,0.328399968566373,0.5161999724805355,4,3,2,2,5,5
+B,"Por perfil (políticas y aislamiento), sin grafo",0.26666666666666666,1.0,0.0,1.0,1.0,0.250904998392798,0.23695002892054617,0.35420001950114965,4,3,2,2,5,5
+C,MEMORA completa: perfil + grafo (activación de vecinos),0.26666666666666666,1.0,0.0,1.0,1.0,0.2891149983042851,0.2832000027410686,0.4965999978594482,4,3,2,2,5,5

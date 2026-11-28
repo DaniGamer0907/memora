@@ -37,10 +37,6 @@ CORS_ORIGINS = [
 ]
 
 
-# Anti DNS-rebinding: solo se atiende a estos Host. Los tests usan base_url=127.0.0.1 (conftest).
-ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]", "tauri.localhost"]
-
-
 async def _unhandled_error(request: Request, exc: Exception) -> JSONResponse:
     # Detalle genérico: nada de datos del usuario ni de la excepción en la respuesta.
     logger.error("Error no controlado en %s %s", request.method, request.url.path, exc_info=exc)
@@ -90,13 +86,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
 
+    # Anti DNS-rebinding: solo se atiende a estos Host. Los tests usan base_url=127.0.0.1 (conftest).
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=CORS_ORIGINS,
+        allow_origins=[*CORS_ORIGINS, *settings.extra_cors_origins],
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["content-type"],
     )
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts)
     app.add_middleware(BodySizeLimitMiddleware)  # el último añadido es el más externo
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(Exception, _unhandled_error)

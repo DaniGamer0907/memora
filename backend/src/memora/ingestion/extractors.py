@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 from memora.config import Settings
+from memora.domain.enums import ProviderName
 from memora.extraction.base import Extractor
 from memora.extraction.deterministic import DeterministicExtractor
+from memora.extraction.llm import LLMExtractor
+from memora.providers.gateway import ModelGateway
 
 
 def get_extractor(settings: Settings) -> Extractor:
-    """Extractor para la ingesta.
+    """Extractor para la ingesta según `MEMORA_PROVIDER`.
 
-    Hoy devuelve siempre el determinista, aunque `MEMORA_PROVIDER` sea `ollama` u
-    `openai_compat`: el extractor LLM llega en el Sprint 3 y se enchufará aquí según
-    `settings.memora_provider`, sin tocar el servicio de ingesta ni el router.
+    `ollama` y `openai_compat` usan el LLM (con fallback determinista); el resto, el determinista.
     """
+    if settings.memora_provider in (ProviderName.OLLAMA, ProviderName.OPENAI_COMPAT):
+        provider = ModelGateway(settings).get_provider(settings.memora_provider)
+        return LLMExtractor(provider, fallback=DeterministicExtractor())
     return DeterministicExtractor()
