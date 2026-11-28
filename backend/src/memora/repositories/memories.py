@@ -309,3 +309,24 @@ def record_access(conn: sqlite3.Connection, memory_ids: list[str], accessed_at: 
         "UPDATE memories SET access_count = access_count + 1, last_accessed_at = ? WHERE id = ?",
         [(accessed_at, memory_id) for memory_id in memory_ids],
     )
+
+
+# ---------------------------------------------------------------- grafo (Sprint 3)
+
+
+def list_for_graph(
+    conn: sqlite3.Connection, *, profile_id: str | None, statuses: tuple[str, ...]
+) -> list[Memory]:
+    """Recuerdos en `statuses` para los nodos del grafo (más importantes primero)."""
+    marks = ", ".join("?" for _ in statuses)
+    clauses = [f"status IN ({marks})"]
+    params: list[Any] = list(statuses)
+    if profile_id is not None:
+        clauses.append("profile_id = ?")
+        params.append(profile_id)
+    rows = conn.execute(
+        f"SELECT {_COLUMNS} FROM memories WHERE {' AND '.join(clauses)} "
+        "ORDER BY importance DESC, created_at, rowid",
+        params,
+    ).fetchall()
+    return [_row_to_memory(row) for row in rows]

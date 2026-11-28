@@ -109,8 +109,13 @@ def ingest(body: IngestRequest, conn: DbDep, settings: SettingsDep) -> IngestRes
 )
 def retrieve(body: RetrieveRequest, conn: DbDep) -> RetrieveResponse:
     try:
+        # Estrategia C (perfil + grafo) con efectos: el co-uso pertinente refuerza el grafo.
         return retrieval.retrieve(
-            conn, profile_id=body.profile_id, query=body.query, top_k=body.top_k
+            conn,
+            profile_id=body.profile_id,
+            query=body.query,
+            top_k=body.top_k,
+            options=retrieval.RetrieveOptions(use_graph=True),
         )
     except retrieval.ProfileNotFound:
         raise HTTPException(http_status.HTTP_404_NOT_FOUND, "Perfil no encontrado") from None
