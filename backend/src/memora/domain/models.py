@@ -177,6 +177,10 @@ class IngestResponse(BaseModel):
         default_factory=list,
         description="IDs de recuerdos pendientes; aprobar con POST /memories/{id}/approve",
     )
+    extractor: str | None = Field(default=None, description="Nombre del extractor usado")
+    is_test_extractor: bool | None = Field(
+        default=None, description="True si es el extractor determinista de pruebas (no es IA)"
+    )
 
 
 class ApproveRequest(BaseModel):
