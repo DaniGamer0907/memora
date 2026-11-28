@@ -67,8 +67,14 @@ function MemoriesTab({ initialSelectedId }: { initialSelectedId: string | null }
   const [scope, setScope] = useState<MemoryScope | ''>('')
   const [category, setCategory] = useState('')
   const [search, setSearch] = useState('')
-  // ?memory=<id> (p. ej. desde el grafo) preselecciona un recuerdo.
+  // ?memory=<id> (p. ej. desde el grafo) preselecciona un recuerdo. Si el parámetro
+  // cambia sin desmontar la pestaña, la selección lo sigue (ajuste durante el render).
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId)
+  const [lastParam, setLastParam] = useState(initialSelectedId)
+  if (initialSelectedId !== lastParam) {
+    setLastParam(initialSelectedId)
+    setSelectedId(initialSelectedId)
+  }
   // Evita una petición por cada tecla en los campos de texto.
   const deferredSearch = useDeferredValue(search.trim())
   const deferredCategory = useDeferredValue(category.trim())

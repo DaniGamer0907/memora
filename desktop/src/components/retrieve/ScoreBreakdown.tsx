@@ -11,6 +11,7 @@ const COMPONENTS: { key: keyof ScoreComponents; label: string }[] = [
   { key: 'confidence', label: 'Confianza' },
   { key: 'recency', label: 'Recencia' },
   { key: 'graph_activation', label: 'Activación del grafo' },
+  { key: 'usage_frequency', label: 'Frecuencia de uso' },
 ]
 
 export default function ScoreBreakdown({ components }: { components: ScoreComponents }) {

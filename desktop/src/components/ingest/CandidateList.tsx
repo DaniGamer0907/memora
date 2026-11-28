@@ -39,6 +39,12 @@ export default function CandidateList({ result, approvedIds, onReview }: Candida
         </h3>
         <p className="text-xs text-muted">
           Guardados: {result.stored_ids?.length ?? 0} · Pendientes: {pendingCount}
+          {result.extractor && (
+            <>
+              {' '}· Extractor: <span className="font-mono">{result.extractor}</span>
+              {result.is_test_extractor && ' (determinista de pruebas, no es IA)'}
+            </>
+          )}
         </p>
       </div>
 
@@ -72,7 +78,13 @@ export default function CandidateList({ result, approvedIds, onReview }: Candida
                 <span className={`ml-auto text-xs ${state.tone}`}>{state.label}</span>
               </div>
 
-              <p className="mt-2">{candidate.content}</p>
+              {candidate.content ? (
+                <p className="mt-2">{candidate.content}</p>
+              ) : (
+                <p className="mt-2 text-xs text-muted">
+                  Contenido no devuelto: de lo denegado solo se informa categoría, decisión y motivo.
+                </p>
+              )}
 
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted sm:grid-cols-4">
                 <div>

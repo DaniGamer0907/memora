@@ -76,9 +76,20 @@ function buildUrl(path: string, query?: RequestOptions['query']) {
   return url
 }
 
+type ValidationIssue = { loc?: unknown[]; msg?: string }
+
 // FastAPI responde los errores como { detail: string | ValidationError[] }.
+// Un 422 se resume como «campo: mensaje» (el backend no devuelve el valor rechazado).
 function describeDetail(detail: unknown, fallback: string) {
   if (typeof detail === 'string') return detail
+  if (Array.isArray(detail) && detail.length > 0) {
+    return (detail as ValidationIssue[])
+      .map((issue) => {
+        const field = (issue.loc ?? []).filter((part) => part !== 'body').join('.')
+        return field ? `${field}: ${issue.msg ?? 'valor no válido'}` : (issue.msg ?? 'valor no válido')
+      })
+      .join(' · ')
+  }
   if (detail !== null && detail !== undefined) return JSON.stringify(detail)
   return fallback
 }

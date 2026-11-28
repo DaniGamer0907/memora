@@ -227,6 +227,7 @@ function MemoryDetailBody({
                 <textarea
                   id="edit-content"
                   rows={3}
+                  maxLength={2000}
                   value={content}
                   onChange={(event) => setContent(event.target.value)}
                   className={`${fieldClass} resize-y`}
@@ -249,6 +250,7 @@ function MemoryDetailBody({
                 <label htmlFor="edit-reason" className={labelClass}>Motivo del cambio (queda en el historial)</label>
                 <input
                   id="edit-reason"
+                  maxLength={500}
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
                   className={fieldClass}
@@ -276,6 +278,7 @@ function MemoryDetailBody({
                 <label htmlFor="archive-reason" className={labelClass}>Motivo (opcional)</label>
                 <input
                   id="archive-reason"
+                  maxLength={500}
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
                   className={fieldClass}

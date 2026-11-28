@@ -46,7 +46,7 @@ export default function IngestForm({ profiles, profileId, onProfileChange, backe
     if (!candidate.memory_id || !ingest.variables) return
     setConsentTarget({
       memoryId: candidate.memory_id,
-      summary: candidate.content,
+      summary: candidate.content ?? '(sin contenido)',
       category: candidate.category,
       profileName: profileName(ingest.variables.profile_id),
       sensitivity: candidate.sensitivity,

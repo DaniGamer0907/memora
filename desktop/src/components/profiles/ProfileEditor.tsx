@@ -27,6 +27,10 @@ type FormValues = {
   syntheticOnly: boolean
 }
 
+// Mismo patrón que Category en backend/src/memora/domain/models.py.
+const CATEGORY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/
+const MAX_RETENTION_DAYS = 3650
+
 const listToText = (items: string[] | undefined) => (items ?? []).join(', ')
 const textToList = (text: string) =>
   [...new Set(text.split(/[,\n]/).map((item) => item.trim()).filter(Boolean))]
@@ -51,8 +55,11 @@ function textToRetention(text: string): { value: Record<string, number | null>; 
       continue
     }
     const parsed = Number(days)
-    if (!Number.isInteger(parsed) || parsed < 1)
-      return { value, error: `Línea ${index + 1}: los días deben ser un entero positivo o «sin».` }
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_RETENTION_DAYS)
+      return {
+        value,
+        error: `Línea ${index + 1}: los días deben ser un entero entre 1 y ${MAX_RETENTION_DAYS}, o «sin».`,
+      }
     value[category.trim()] = parsed
   }
   return { value, error: null }
@@ -141,6 +148,14 @@ function EditorForm({ state, onClose }: { state: EditorState; onClose: () => voi
       return setFormError('El máximo por consulta debe ser un entero entre 1 y 50.')
     const allow = textToList(values.allow)
     const deny = textToList(values.deny)
+    const consent = textToList(values.consent)
+    const invalid = [...allow, ...deny, ...consent, ...Object.keys(retention.value)].filter(
+      (category) => !CATEGORY_PATTERN.test(category),
+    )
+    if (invalid.length > 0)
+      return setFormError(
+        `Categorías no válidas: ${[...new Set(invalid)].join(', ')}. Usa minúsculas, números y «_», empezando por letra (máx. 40).`,
+      )
     const overlap = allow.filter((category) => deny.includes(category))
     if (overlap.length > 0)
       return setFormError(`Una categoría no puede estar permitida y denegada a la vez: ${overlap.join(', ')}.`)
@@ -148,7 +163,7 @@ function EditorForm({ state, onClose }: { state: EditorState; onClose: () => voi
     const policy: ProfilePolicy = {
       allow_categories: allow,
       deny_categories: deny,
-      sensitive_categories_require_consent: textToList(values.consent),
+      sensitive_categories_require_consent: consent,
       retention_days: retention.value,
       max_retrieval: maxRetrieval,
       allow_shared_scope: values.allowShared,
@@ -187,7 +202,7 @@ function EditorForm({ state, onClose }: { state: EditorState; onClose: () => voi
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="pe-desc" className={labelClass}>Descripción</label>
-          <textarea id="pe-desc" rows={2} value={values.description} onChange={(e) => set('description', e.target.value)} className={`${fieldClass} resize-y`} />
+          <textarea id="pe-desc" rows={2} maxLength={500} value={values.description} onChange={(e) => set('description', e.target.value)} className={`${fieldClass} resize-y`} />
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="pe-allow" className={labelClass}>Categorías permitidas (separadas por comas)</label>
